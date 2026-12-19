@@ -1,0 +1,353 @@
+// Menue (Haus-Taste): Netzwerk, WLAN wählen, Helligkeit, Info, Neustart, Originaloberflaeche.
+// Grosses Rad = waehlen, druecken = bestaetigen, Pfeil links = zurueck.
+#pragma once
+#include "ui.h"
+
+#include <arpa/inet.h>
+#include <net/if.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include <sstream>
+
+namespace radio {
+
+/// Programm ohne Shell starten (SSID/Passwort koennen beliebige Zeichen enthalten).
+inline std::string run(std::vector<std::string> args) {
+    int p[2];
+    if (pipe(p) != 0) return "";
+    const pid_t pid = fork();
+    if (pid == 0) {
+        dup2(p[1], 1);
+        close(p[0]);
+        std::vector<char*> a;
+        for (auto& s : args) a.push_back(s.data());
+        a.push_back(nullptr);
+        execvp(a[0], a.data());
+        _exit(127);
+    }
+    close(p[1]);
+    std::string out;
+    char buf[512];
+    for (ssize_t n; (n = read(p[0], buf, sizeof(buf))) > 0;) out.append(buf, n);
+    close(p[0]);
+    if (pid > 0) waitpid(pid, nullptr, 0);
+    return out;
+}
+inline std::string wpa(std::vector<std::string> args) {
+    args.insert(args.begin(), {"wpa_cli", "-ieth1"});
+    std::string r = run(args);
+    while (!r.empty() && r.back() == '\n') r.pop_back();
+    return r;
+}
+inline std::string ip_of(const char* ifname) {
+    const int s = socket(AF_INET, SOCK_DGRAM, 0);
+    ifreq r{};
+    strncpy(r.ifr_name, ifname, IFNAMSIZ - 1);
+    std::string out = "-";
+    if (ioctl(s, SIOCGIFADDR, &r) == 0)
+        out = inet_ntoa(reinterpret_cast<sockaddr_in*>(&r.ifr_addr)->sin_addr);
+    close(s);
+    return out;
+}
+
+struct Battery {
+    int percent{-1};  // -1 = kein Akku
+    bool charging{false}, on_ac{true};
+    static int num(const char* name) {
+        const std::string path = std::string("/sys/bus/i2c/devices/1-0010/") + name;
+        int v = -1;
+        if (FILE* f = fopen(path.c_str(), "r")) {
+            if (fscanf(f, "%d", &v) != 1) v = -1;
+            fclose(f);
+        }
+        return v;
+    }
+    // charger_state wie in der Originaloberflaeche: 1 kein Akku, 2 voll, 3 Akkubetrieb, 35 fast leer, 8 laedt
+    void read() {
+        const int s = num("charger_state"), c = num("battery_charge"), cap = num("battery_capacity");
+        charging = s > 0 && (s & 8);
+        on_ac = s != 3 && s != 35;
+        percent = (s == 1 || s < 0 || cap <= 0) ? -1 : std::clamp(c * 100 / cap, 0, 100);
+        if (s == 2) percent = 100;
+    }
+};
+
+inline void draw_battery(Screen& sc, const Battery& b, int x, int y) {
+    if (b.percent < 0) return;
+    const uint16_t col = b.charging ? ACCENT : b.percent < 15 ? rgb(230, 60, 50) : GREY;
+    sc.fill(x, y, 24, 12, col);
+    sc.fill(x + 24, y + 3, 2, 6, col);
+    sc.fill(x + 2, y + 2, 20, 8, BG);
+    sc.fill(x + 3, y + 3, 18 * b.percent / 100, 6, col);
+    sc.text(std::to_string(b.percent) + " %", x - 46, y - 3, 44, 1, 16, false, GREY);
+}
+
+/// Netz-Symbol: Kabel (Stecker) oder WLAN-Balken.
+struct Link {
+    int bars{0};  // -1 = Kabel, 0 = nichts, 1..4 = WLAN
+    void read() {
+        int carrier = 0;
+        if (FILE* f = fopen("/sys/class/net/eth0/carrier", "r")) {
+            if (fscanf(f, "%d", &carrier) != 1) carrier = 0;
+            fclose(f);
+        }
+        if (carrier == 1 && ip_of("eth0") != "-") {
+            bars = -1;
+            return;
+        }
+        bars = 0;
+        if (ip_of("eth1") == "-") return;
+        if (FILE* f = fopen("/proc/net/wireless", "r")) {
+            char line[200];
+            while (fgets(line, sizeof(line), f)) {
+                unsigned status;
+                float quality, level;
+                if (sscanf(line, " eth1: %x %f %f", &status, &quality, &level) == 3) {
+                    const int dbm = level > 0 ? int(level) - 256 : int(level);
+                    bars = dbm > -55 ? 4 : dbm > -65 ? 3 : dbm > -75 ? 2 : 1;
+                }
+            }
+            fclose(f);
+        }
+    }
+};
+
+inline void draw_link(Screen& sc, const Link& l, int x, int y) {
+    if (l.bars < 0) {  // Netzwerkstecker
+        sc.fill(x + 6, y, 6, 4, GREY);
+        sc.fill(x + 8, y + 4, 2, 3, GREY);
+        sc.fill(x + 2, y + 6, 14, 2, GREY);
+        for (int i = 0; i < 2; i++) {
+            sc.fill(x + 2 + i * 12, y + 7, 2, 2, GREY);
+            sc.fill(x + i * 12, y + 9, 6, 4, GREY);
+        }
+        return;
+    }
+    for (int i = 0; i < 4; i++)
+        sc.fill(x + i * 5, y + 9 - i * 3, 3, 3 + i * 3, i < l.bars ? GREY : DARK);
+}
+
+class Menu {
+public:
+    int brightness{0};  // 0 = automatisch, sonst Prozent
+    bool active() const { return page_ != Page::Off; }
+    void open() { go(Page::Main); }
+    void close() { page_ = Page::Off; }
+
+    void turn(int dir) {
+        const int n = count();
+        if (n > 0) sel_ = (sel_ + dir + n) % n;
+    }
+
+    void back() {
+        if (page_ == Page::Password) {
+            if (!pass_.empty()) pass_.pop_back();
+            else go(Page::Networks);
+        } else {
+            go(page_ == Page::Main ? Page::Off : Page::Main);
+        }
+    }
+
+    void press(int64_t now) {
+        switch (page_) {
+            case Page::Main:
+                if (sel_ == 0) go(Page::Network);
+                else if (sel_ == 1) {
+                    wpa({"scan"});
+                    go(Page::Networks);
+                    nets_.clear();
+                    wait_until_ = now + 4000;
+                    status_ = "Suche Netze ...";
+                } else if (sel_ == 2) go(Page::Bright);
+                else if (sel_ == 3) go(Page::Info);
+                else if (sel_ == 4) go(Page::Reboot);
+                else go(Page::Original);
+                break;
+            case Page::Bright:
+                brightness = sel_ * 25;
+                go(Page::Main);
+                break;
+            case Page::Reboot:
+                if (sel_ == 1) run({"reboot"});
+                else go(Page::Main);
+                break;
+            case Page::Original:
+                if (sel_ == 1) {  // rcS.local laesst genau einen Start aus
+                    if (FILE* f = fopen("/etc/sendspin-einmal", "w")) fclose(f);
+                    run({"reboot"});
+                } else go(Page::Main);
+                break;
+            case Page::Networks:
+                if (sel_ < int(nets_.size())) {
+                    ssid_ = nets_[sel_];
+                    const std::string id = known(ssid_);
+                    if (!id.empty()) connect(id, false, now);
+                    else {
+                        pass_.clear();
+                        go(Page::Password);
+                    }
+                }
+                break;
+            case Page::Password: {
+                const int n = int(chars().size());
+                if (sel_ < n) pass_ += chars()[sel_];
+                else if (sel_ == n) {  // Verbinden
+                    if (pass_.size() < 8) return;
+                    const std::string id = wpa({"add_network"});
+                    wpa({"set_network", id, "ssid", "\"" + ssid_ + "\""});
+                    wpa({"set_network", id, "psk", "\"" + pass_ + "\""});
+                    connect(id, true, now);
+                } else {
+                    if (!pass_.empty()) pass_.pop_back();
+                }
+                break;
+            }
+            default: go(Page::Main);
+        }
+    }
+
+    /// Wartezeiten abarbeiten (Suche, Verbindungsaufbau); true = neu zeichnen.
+    bool tick(int64_t now) {
+        if (!wait_until_ || now < wait_until_) return false;
+        wait_until_ = 0;
+        if (page_ == Page::Networks) {
+            nets_.clear();
+            std::istringstream in(wpa({"scan_results"}));
+            std::string line;
+            std::getline(in, line);
+            while (std::getline(in, line)) {  // bssid freq signal flags ssid
+                size_t pos = 0;
+                for (int i = 0; i < 4 && pos != std::string::npos; i++) pos = line.find('\t', pos) + 1;
+                const std::string s = line.substr(pos);
+                if (!s.empty() && std::find(nets_.begin(), nets_.end(), s) == nets_.end()) nets_.push_back(s);
+            }
+            status_ = nets_.empty() ? "Keine Netze gefunden" : "";
+            return true;
+        }
+        if (page_ == Page::Connecting) {
+            const std::string st = wpa({"status"});
+            const bool ok = st.find("wpa_state=COMPLETED") != std::string::npos &&
+                            st.find("\nssid=" + ssid_ + "\n") != std::string::npos;
+            if (!ok && added_) wpa({"remove_network", new_id_});
+            wpa({"enable_network", "all"});  // die anderen Netze bleiben nutzbar
+            if (ok) wpa({"save_config"});
+            else wpa({"reassociate"});
+            status_ = ok ? "Verbunden mit " + ssid_ : "Verbindung fehlgeschlagen";
+            return true;
+        }
+        return false;
+    }
+
+    void draw(Screen& sc, const Battery& bat, const Link& link, const std::string& name, bool server) {
+        sc.fill(0, 0, W, H, BG);
+        draw_battery(sc, bat, 288, 8);
+        draw_link(sc, link, 218, 7);
+        std::string title = "Einstellungen";
+        std::vector<std::string> rows, info;
+        switch (page_) {
+            case Page::Main: rows = {"Netzwerk", "WLAN wählen", "Helligkeit", "Info", "Neustart",
+                                     "Originaloberfläche"}; break;
+            case Page::Bright: title = "Helligkeit"; rows = {"Automatisch", "25 %", "50 %", "75 %", "100 %"}; break;
+            case Page::Reboot: title = "Neu starten?"; rows = {"Nein", "Ja"}; break;
+            case Page::Original: title = "Original starten?"; rows = {"Nein", "Ja, bis zum nächsten Neustart"}; break;
+            case Page::Network: {
+                title = "Netzwerk";
+                std::string ssid = "-";
+                const std::string st = wpa({"status"});
+                const size_t a = st.find("\nssid=");
+                if (a != std::string::npos) ssid = st.substr(a + 6, st.find('\n', a + 6) - a - 6);
+                info = {"WLAN: " + ssid, "WLAN-IP: " + ip_of("eth1"), "Kabel-IP: " + ip_of("eth0"),
+                        std::string("Music Assistant: ") + (server ? "verbunden" : "getrennt")};
+                break;
+            }
+            case Page::Info:
+                title = "Info";
+                info = {"Name: " + name, "Sendspin-Radio 0.3",
+                        bat.percent < 0 ? std::string("Kein Akku")
+                                        : "Akku " + std::to_string(bat.percent) + " %" +
+                                              (bat.charging ? ", laedt" : bat.on_ac ? ", Netzteil" : "")};
+                break;
+            case Page::Networks: title = "WLAN wählen"; rows = nets_;
+                if (!status_.empty()) info = {status_};
+                break;
+            case Page::Password: title = ssid_; break;
+            case Page::Connecting: title = "WLAN";
+                info = {wait_until_ ? "Verbinde mit " + ssid_ + " ..." : status_};
+                break;
+            default: break;
+        }
+        sc.text(title, 10, 4, 220, 1, 21, true, ACCENT);
+        int y = 36;
+        for (auto& s : info) y = sc.text(s, 10, y, W - 20, 2, 18, false, WHITE) + 8;
+        const int first = std::max(0, std::min(sel_ - 3, int(rows.size()) - 7));
+        for (int i = first; i < int(rows.size()) && i < first + 7; i++, y += 28) {
+            if (i == sel_) sc.fill(4, y - 2, W - 8, 27, DARK);
+            sc.text(rows[i], 12, y, W - 24, 1, 20, false, i == sel_ ? WHITE : GREY);
+        }
+        if (page_ == Page::Password) {
+            const int n = int(chars().size());
+            sc.text("Passwort (mind. 8 Zeichen):", 10, 44, W - 20, 1, 17, false, GREY);
+            sc.text(pass_ + "_", 10, 70, W - 20, 2, 22, false, WHITE);
+            const std::string pick = sel_ < n ? (chars()[sel_] == ' ' ? std::string("Leerzeichen")
+                                                                       : std::string(1, chars()[sel_]))
+                                     : sel_ == n ? "Verbinden" : "Löschen";
+            sc.fill(60, 136, 200, 62, DARK);
+            sc.text(pick, 60, sel_ < n && chars()[sel_] != ' ' ? 140 : 154, 200, 1,
+                    sel_ < n && chars()[sel_] != ' ' ? 48 : 26, true, WHITE, true);
+            sc.text("Rad: Zeichen  -  Pfeil: löschen", 0, 214, W, 1, 15, false, GREY, true);
+        }
+    }
+
+private:
+    enum class Page { Off, Main, Network, Networks, Password, Connecting, Bright, Info, Reboot, Original };
+
+    static const std::string& chars() {
+        static const std::string c =
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+        return c;
+    }
+    void go(Page p) {
+        page_ = p;
+        sel_ = 0;
+        wait_until_ = 0;
+        status_.clear();
+    }
+    int count() const {
+        switch (page_) {
+            case Page::Main: return 6;
+            case Page::Bright: return 5;
+            case Page::Reboot: case Page::Original: return 2;
+            case Page::Networks: return int(nets_.size());
+            case Page::Password: return int(chars().size()) + 2;
+            default: return 0;
+        }
+    }
+    static std::string known(const std::string& ssid) {
+        std::istringstream in(wpa({"list_networks"}));
+        std::string line;
+        while (std::getline(in, line)) {
+            const size_t a = line.find('\t'), b = line.find('\t', a + 1);
+            if (a != std::string::npos && line.substr(a + 1, b - a - 1) == ssid) return line.substr(0, a);
+        }
+        return "";
+    }
+    void connect(const std::string& id, bool added, int64_t now) {
+        new_id_ = id;
+        added_ = added;
+        wpa({"select_network", id});
+        go(Page::Connecting);
+        wait_until_ = now + 15000;
+    }
+
+    Page page_{Page::Off};
+    int sel_{0};
+    int64_t wait_until_{0};
+    std::vector<std::string> nets_;
+    std::string ssid_, pass_, status_, new_id_;
+    bool added_{false};
+};
+
+}  // namespace radio

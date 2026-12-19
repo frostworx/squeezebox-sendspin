@@ -1,0 +1,379 @@
+// Sendspin-Player fuer die Squeezebox Radio: Ton, Anzeige, Knoepfe.
+#include "alsa_sink.h"
+#include "ui.h"
+#include "ha.h"
+#include "menu.h"
+
+#include "file_persistence_provider.h"
+#include "sendspin/client.h"
+#include "sendspin/config.h"
+#include "sendspin/artwork_role.h"
+#include "sendspin/controller_role.h"
+#include "sendspin/metadata_role.h"
+#include "sendspin/player_role.h"
+
+#include <csignal>
+#include <cstdlib>
+#include <cstring>
+#include <getopt.h>
+
+using namespace sendspin;
+
+static std::atomic<bool> running{true};
+static void stop_handler(int) { running = false; }
+
+struct State {
+    radio::Track track;
+    radio::Cover cover;
+    std::vector<uint16_t> cover_img;
+    bool playing{false}, dirty{true}, off{false};
+    int preset{0};
+    int64_t volume_until{0}, key_until{0};
+    std::string key_text;
+};
+
+struct Player : PlayerRoleListener {
+    AlsaSink& sink;
+    State& st;
+    Player(AlsaSink& s, State& t) : sink(s), st(t) {}
+    size_t on_audio_output(std::span<const uint8_t> pcm, const AudioFormat& f, uint32_t t) override {
+        return sink.write(pcm, f, t);
+    }
+    void on_stream_start() override { st.playing = st.dirty = true; }
+    void on_stream_end() override {
+        sink.clear();
+        st.playing = false;
+        st.dirty = true;
+    }
+};
+
+struct Meta : MetadataRoleListener {
+    State& st;
+    explicit Meta(State& t) : st(t) {}
+    void on_track_metadata(const TrackMetadata& md) override {
+        radio::Track t{std::string(md.title.value_or("")), std::string(md.artist.value_or("")),
+                       std::string(md.album.value_or(""))};
+        if (t.title != st.track.title || t.artist != st.track.artist || t.album != st.track.album) {
+            st.track = t;
+            st.dirty = true;
+        }
+    }
+    void on_metadata_clear() override {
+        st.track = {};
+        st.dirty = true;
+    }
+};
+
+struct Art : ArtworkRoleListener {
+    State& st;
+    ArtworkRole* role{nullptr};
+    explicit Art(State& t) : st(t) {}
+    void on_image_decode(uint8_t slot, const uint8_t* d, size_t n, SendspinImageFormat) override {
+        st.cover.decode(d, n);
+        role->frame_done(slot);
+    }
+    void on_image_clear(uint8_t) override { st.cover.clear(); }
+};
+
+struct Network : SendspinNetworkProvider {
+    bool is_network_ready() override { return true; }
+};
+
+static int64_t now_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+int main(int argc, char** argv) {
+    std::signal(SIGINT, stop_handler);
+    std::signal(SIGTERM, stop_handler);
+    std::string url;
+    int opt;
+    while ((opt = getopt(argc, argv, "u:")) != -1)
+        if (opt == 'u') url = optarg;
+    const std::string name = optind < argc ? argv[optind] : "Radio";
+    // Ueberschrift im Display, unabhaengig vom Namen in Music Assistant
+    std::string title = "Sendspin";
+    if (FILE* f = fopen("/etc/sendspin-titel", "r")) {
+        char line[64] = "";
+        if (fgets(line, sizeof(line), f)) title.assign(line, strcspn(line, "\r\n"));
+        fclose(f);
+    }
+
+    SendspinClientConfig config;
+    config.name = name;
+    config.product_name = "Squeezebox Radio";
+    config.manufacturer = "Logitech";
+    config.software_version = "0.2.0";
+
+    static AlsaSink sink;
+    static State st;
+    FilePersistenceProvider persistence(FilePersistenceProvider::default_path(".sendspin.json"));
+    SendspinClient client(std::move(config));
+    client.set_persistence_provider(&persistence);
+    client.set_unpaired_access_enabled(true);
+
+    PlayerRoleConfig pc;
+    pc.audio_formats = {{SendspinCodecFormat::PCM, 2, 44100, 16},
+                        {SendspinCodecFormat::PCM, 2, 48000, 16},
+                        {SendspinCodecFormat::FLAC, 2, 44100, 16},
+                        {SendspinCodecFormat::FLAC, 2, 48000, 16}};
+    pc.audio_buffer_capacity = 600000;
+    auto& player = client.add_player(std::move(pc));
+    player.set_output_delay_adjustable(true);
+    player.set_volume_adjustable(true);
+    player.set_mute_adjustable(true);
+    auto& control = client.add_controller();
+    auto& meta = client.add_metadata();
+
+    ArtworkRoleConfig ac;
+    ImageSlotPreference slot;
+    slot.source = SendspinImageSource::ALBUM;
+    slot.format = SendspinImageFormat::JPEG;
+    slot.width = radio::COVER;
+    slot.height = radio::COVER;
+    ac.preferred_formats = {slot};
+    auto& art = client.add_artwork(std::move(ac));
+
+    Player pl(sink, st);
+    Meta ml(st);
+    Art al(st);
+    al.role = &art;
+    Network net;
+    player.set_listener(&pl);
+    meta.set_listener(&ml);
+    art.set_listener(&al);
+    client.set_network_provider(&net);
+    sink.on_frames_played = [&player](uint32_t f, int64_t t) { player.notify_audio_played(f, t); };
+
+    if (!client.start()) return 1;
+    // Lautstaerke ueber Neustarts merken (Start sonst bei 0)
+    const std::string vol_file = FilePersistenceProvider::default_path(".sendspin.vol");
+    int saved = 25;
+    if (FILE* f = fopen(vol_file.c_str(), "r")) {
+        if (fscanf(f, "%d", &saved) != 1) saved = 25;
+        fclose(f);
+    }
+    player.update_volume(uint8_t(std::clamp(saved, 0, 100)));
+    if (!url.empty()) client.connect_to(url);
+
+    static radio::Screen screen;
+    const bool display = screen.open();
+    if (!display) fprintf(stderr, "Display nicht verfuegbar\n");
+    radio::Keys keys;
+    radio::Menu menu;
+    radio::Battery battery;
+    radio::Link link;
+    int64_t next_battery = 0;
+    const std::string bright_file = FilePersistenceProvider::default_path(".sendspin.hell");
+    if (FILE* f = fopen(bright_file.c_str(), "r")) {
+        if (fscanf(f, "%d", &menu.brightness) != 1) menu.brightness = 0;
+        fclose(f);
+    }
+    int saved_brightness = menu.brightness;
+    radio::Backlight light;
+    int64_t next_light = 0;
+
+    std::vector<uint16_t> base;
+    int64_t next_frame = 0, next_connect = now_ms() + 10000, next_clock = 0;
+    while (running) {
+        client.loop();
+        if (now_ms() >= next_connect) {  // Netz noch nicht da oder Server neu gestartet
+            next_connect = now_ms() + 10000;
+            if (!url.empty() && !client.is_connected()) client.connect_to(url);
+        }
+        if (now_ms() >= next_clock) {
+            radio::sync_clock();
+            next_clock = now_ms() + (time(nullptr) < 1700000000 ? 10000 : 3600000);
+        }
+
+        keys.poll([&](int dev, int type, int code, int value) {
+            fprintf(stderr, "KEY dev=%d type=%d code=%d value=%d\n", dev, type, code, value);
+            if (type == EV_REL) {
+                if (code == REL_WHEEL && menu.active()) {
+                    menu.turn(value < 0 ? 1 : -1);
+                    st.dirty = true;
+                    next_frame = 0;
+                    return;
+                }
+                if (code == REL_WHEEL) {  // grosses Rad: Preset waehlen (rechts = negativ)
+                    st.preset = (st.preset - 1 + (value < 0 ? 1 : 5)) % 6 + 1;
+                    st.key_text = "Preset " + std::to_string(st.preset) + " - druecken";
+                    st.key_until = now_ms() + 4000;
+                    st.dirty = true;
+                    next_frame = 0;
+                    return;
+                }
+                if (code != REL_MISC) return;  // REL_MISC = Lautstaerkeknopf
+                const int v = std::clamp<int>(player.get_volume() + (value > 0 ? -2 : 2), 0, 100);
+                player.update_volume(uint8_t(v));
+                st.volume_until = now_ms() + 2000;
+                next_frame = 0;
+            } else if (value == 1) {
+                auto send = [&](SendspinControllerCommand cmd) {
+                    ClientCommandControllerObject c;
+                    c.command = cmd;
+                    control.send_command(c);
+                };
+                auto show = [&](const std::string& text) {
+                    st.key_text = text;
+                    st.key_until = now_ms() + 2000;
+                    st.dirty = true;
+                };
+                if (code >= KEY_F1 && code <= KEY_F6) {  // Presets 1-6
+                    const std::string nr = std::to_string(code - KEY_F1 + 1);
+                    radio::notify_ha(name, "preset_" + nr);
+                    show("Preset " + nr);
+                    return;
+                }
+                if (code == KEY_HOME) {
+                    if (menu.active()) menu.close();
+                    else menu.open();
+                    st.key_until = 0;
+                    st.dirty = true;
+                    next_frame = 0;
+                    return;
+                }
+                if (menu.active() && (code == KEY_RIGHT || code == KEY_LEFT)) {
+                    if (code == KEY_RIGHT) menu.press(now_ms());
+                    else menu.back();
+                    st.dirty = true;
+                    next_frame = 0;
+                    return;
+                }
+                switch (code) {
+                    case KEY_RIGHT:  // grosses Rad gedrueckt
+                        if (st.key_until) {
+                            const std::string nr = std::to_string(st.preset);
+                            radio::notify_ha(name, "preset_" + nr);
+                            show("Preset " + nr);
+                        }
+                        break;
+                    case KEY_PLAY: send(SendspinControllerCommand::PLAY); break;
+                    case KEY_PLAYPAUSE:  // Pause-Taste
+                        send(st.playing ? SendspinControllerCommand::PAUSE : SendspinControllerCommand::PLAY);
+                        break;
+                    case KEY_NEXTSONG: send(SendspinControllerCommand::NEXT); break;
+                    case KEY_PREVIOUSSONG: send(SendspinControllerCommand::PREVIOUS); break;
+                    case KEY_MUTE:
+                        player.update_muted(!player.get_muted());
+                        show(player.get_muted() ? "Stumm" : "Ton an");
+                        break;
+                    case KEY_POWER:  // Display aus und stumm, nochmal drueken weckt auf
+                        st.off = !st.off;
+                        player.update_muted(st.off);
+                        st.dirty = true;
+                        break;
+                    case KEY_LEFT:
+                        st.key_until = st.volume_until = 0;
+                        st.dirty = true;
+                        break;
+                    case KEY_SLEEP: radio::notify_ha(name, "glocke"); show("Glocke"); break;
+                    case KEY_KPPLUS: radio::notify_ha(name, "plus"); show("Plus"); break;
+                    default: show("Taste " + std::to_string(dev) + "/" + std::to_string(code));
+                }
+            }
+        });
+        sink.set_volume(player.get_volume());
+        sink.set_muted(player.get_muted());
+        if (player.get_volume() != saved && now_ms() > st.volume_until) {
+            saved = player.get_volume();
+            if (FILE* f = fopen(vol_file.c_str(), "w")) {
+                fprintf(f, "%d\n", saved);
+                fclose(f);
+            }
+        }
+
+        const int64_t t = now_ms();
+        if (t >= next_light) {
+            next_light = t + 200;
+            light.step(st.off, menu.brightness);
+        }
+        if (st.cover.take(st.cover_img)) st.dirty = true;
+        if (t >= next_battery) {
+            next_battery = t + 10000;
+            const int old = battery.percent;
+            const bool was = battery.charging;
+            const int old_bars = link.bars;
+            link.read();
+            if (old_bars != link.bars) st.dirty = true;
+            battery.read();
+            if (old != battery.percent || was != battery.charging) st.dirty = true;
+        }
+        if (menu.tick(t)) {
+            st.dirty = true;
+            next_frame = 0;
+        }
+        if (menu.brightness != saved_brightness) {
+            saved_brightness = menu.brightness;
+            if (FILE* f = fopen(bright_file.c_str(), "w")) {
+                fprintf(f, "%d\n", saved_brightness);
+                fclose(f);
+            }
+        }
+        if (display && menu.active()) {
+            if (st.dirty || t >= next_frame) {
+                st.dirty = false;
+                next_frame = t + 5000;
+                menu.draw(screen, battery, link, name, client.is_connected());
+                screen.flush();
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            continue;
+        }
+        if (st.key_until && t > st.key_until) {
+            st.key_until = 0;
+            st.dirty = true;
+        }
+        if (display && (st.dirty || t >= next_frame)) {
+            next_frame = t + 1000;
+            char clock[8] = "";
+            const time_t now = time(nullptr);
+            strftime(clock, sizeof(clock), "%H:%M", localtime(&now));
+            static std::string last_clock;
+            if (last_clock != clock) st.dirty = true;
+            last_clock = clock;
+            const bool idle = !st.playing && st.track.title.empty();
+            if (st.dirty) {  // Text und Cover nur bei Aenderung neu zeichnen (teuer ohne FPU)
+                st.dirty = false;
+                screen.fill(0, 0, radio::W, radio::H, radio::BG);
+                if (idle) {
+                    screen.text(clock, 0, 60, radio::W, 1, 88, true, radio::WHITE, true);
+                    screen.text(title, 0, 170, radio::W, 1, 22, false, radio::GREY, true);
+                    radio::draw_battery(screen, battery, 284, 10);
+                    radio::draw_link(screen, link, 214, 9);
+                } else {
+                    screen.text(title, 10, 6, 145, 1, 18, false, radio::GREY);
+                    screen.text(clock, 160, 6, 50, 1, 18, false, radio::GREY);
+                    radio::draw_battery(screen, battery, 284, 10);
+                    radio::draw_link(screen, link, 214, 9);
+                    if (st.cover_img.empty())
+                        screen.fill(10, 34, radio::COVER, radio::COVER, radio::DARK);
+                    else
+                        screen.image(10, 34, st.cover_img);
+                    const int x = radio::COVER + 20, w = radio::W - x - 6;
+                    int y = screen.text(st.track.title, x, 34, w, 4, 22, true, radio::WHITE);
+                    y = screen.text(st.track.artist, x, y + 8, w, 2, 19, false, radio::ACCENT);
+                    screen.text(st.track.album, 10, 176, radio::W - 20, 1, 17, false, radio::GREY);
+                }
+                if (st.key_until) screen.text(st.key_text, 0, 204, radio::W, 1, 20, true, radio::ACCENT, true);
+                base = screen.save();
+            } else {
+                screen.restore(base);
+            }
+            const uint32_t dur = meta.get_track_duration_ms();
+            if (t < st.volume_until) {
+                screen.fill(20, 206, 280, 24, radio::DARK);
+                screen.fill(24, 210, 272 * player.get_volume() / 100, 16, radio::ACCENT);
+                next_frame = st.volume_until;
+            } else if (!idle && dur > 0) {
+                const uint32_t pos = std::min(meta.get_track_progress_ms(), dur);
+                screen.fill(10, 222, 300, 6, radio::DARK);
+                screen.fill(10, 222, int(uint64_t(pos) * 300 / dur), 6, radio::ACCENT);
+            }
+            screen.flush();
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    client.stop();
+    return 0;
+}

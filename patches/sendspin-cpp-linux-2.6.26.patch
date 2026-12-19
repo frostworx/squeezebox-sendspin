@@ -1,0 +1,13 @@
+diff --git a/src/platform/time.h b/src/platform/time.h
+index 3d9ae35..11c060c 100644
+--- a/src/platform/time.h
++++ b/src/platform/time.h
+@@ -60,7 +60,7 @@ namespace sendspin {
+ inline int64_t platform_time_us() {
+ #if defined(__linux__)
+     timespec ts{};
+-    clock_gettime(CLOCK_MONOTONIC_RAW, &ts);
++    clock_gettime(CLOCK_MONOTONIC, &ts);  // Linux 2.6.26: kein _RAW
+     auto now = std::chrono::seconds(ts.tv_sec) + std::chrono::nanoseconds(ts.tv_nsec);
+     return std::chrono::duration_cast<std::chrono::microseconds>(now).count();
+ #else

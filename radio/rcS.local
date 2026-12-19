@@ -1,0 +1,9 @@
+#!/bin/sh
+# Sendspin statt SqueezePlay. Abschalten: touch /etc/sendspin-aus (oder Werksreset: ADD beim Einschalten).
+[ -f /etc/sendspin-aus ] && exit 0
+# Menue "Originaloberflaeche": genau einmal aussetzen
+[ -f /etc/sendspin-einmal ] && rm -f /etc/sendspin-einmal && exit 0
+[ -x /usr/bin/sendspin-radio ] || exit 0
+/etc/init.d/sendspin-radio.sh </dev/null >/dev/null 2>&1 &
+# "squeezeplay start" sieht so einen laufenden Prozess und startet die alte Oberflaeche nicht
+echo $! > /var/run/squeezeplay.pid

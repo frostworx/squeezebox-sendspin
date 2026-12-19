@@ -1,0 +1,11 @@
+.venv/
+build*/
+sendspin-cpp/
+stb/
+tc/*
+!tc/atomics_armv5.c
+app/config.h
+webhook-id.txt
+lib.json
+mixer.txt
+*.log
