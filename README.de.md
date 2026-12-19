@@ -118,20 +118,19 @@ einen Versatz, lässt er sich in den Player-Einstellungen über die statische Ve
 höherer Wert = Player spielt früher.
 
 ## Home Assistant: Presets
-Eine Preset-Taste schickt `{"radio": "Radio", "button": "preset_1"}` an einen Webhook (nur im
-Heimnetz gültig). Die beiden Skripte richten das ein. Sie laufen **auf dem Home-Assistant-Rechner**
-(z. B. im SSH-Add-on, Python-Paket `websockets`):
+Jedes Radio hat **eigene** Presets 1-6. Eine Preset-Taste meldet Radionamen und Taste an einen Webhook
+(nur im Heimnetz gültig), und die Automation *Squeezebox Radio Tasten* spielt das gewählte Programm auf
+genau diesem Radio. Belegt werden die Presets über Auswahlfelder auf der Geräteseite des Radios.
 
-1. `WEBHOOK_ID=deine-id python3 tools/ha_setup.py`
-   legt `input_text.radio_preset_1..6` und die Automation *Squeezebox Radio Tasten* an.
-   Mit `DASHBOARD=url-pfad` kommt eine Karte in dieses Dashboard.
-2. Optional Auswahlfelder direkt am Gerät: auf dem Linux-Rechner
-   `MA_HOST=... MA_TOKEN=... python3 tools/ma_library.py`, die erzeugte `lib.json` nach
-   `/tmp/lib.json` auf Home Assistant kopieren und dort `python3 tools/ha_selects.py` ausführen.
-   Zur Auswahl stehen alle Radiosender und die favorisierten Playlisten.
+1. Auf dem Linux-Rechner die Sender und Playlisten holen und auf Home Assistant kopieren:
+   `MA_HOST=... MA_TOKEN=... python3 tools/ma_library.py`, `lib.json` nach `/tmp/lib.json`.
+2. Auf Home Assistant (z. B. im SSH-Add-on, Python-Paket `websockets`), **je Radio einmal**:
+   `WEBHOOK_ID=deine-id RADIO="Radio Küche" python3 tools/ha_radio.py`
+   Mit `COPY_FROM="anderes Radio"` werden dessen Presets als Startwerte übernommen.
 
-Grenze: Die Skripte sind für **einen** Player mit der Entität `media_player.radio` gedacht. Für
-weitere Radios die Automation um den Wert `radio` aus dem Webhook erweitern.
+Zur Auswahl stehen alle Radiosender und die favorisierten Playlisten. `RADIO` muss genau dem Namen
+entsprechen, der bei `install.sh -n` angegeben wurde; wird ein Radio umbenannt, `/etc/sendspin-name`
+anpassen und die Entitäten in Home Assistant entsprechend umbenennen.
 
 ## Entfernen und Notfälle
 * **Sauber entfernen:** `./install.sh -u IP-DES-RADIOS`
