@@ -10,7 +10,7 @@ C++-Programm ersetzt, mit Anzeige, Tasten, Drehrädern und Menü.
 ![Menü](docs/menu.png)
 
 > Hobbyprojekt ohne Gewähr, nicht mit Logitech oder dem Sendspin-Projekt verbunden.
-> Getestet mit **einem** Gerät (SqueezeOS 7.7.3, Linux 2.6.26). Benutzung auf eigenes Risiko.
+> Getestet mit **zwei** Geräten (SqueezeOS 7.7.3, Linux 2.6.26). Benutzung auf eigenes Risiko.
 
 ## Inhalt
 * [Funktionen](#funktionen)
@@ -28,10 +28,12 @@ C++-Programm ersetzt, mit Anzeige, Tasten, Drehrädern und Menü.
 ## Funktionen
 * Wiedergabe in PCM oder FLAC, 44,1 und 48 kHz, synchron in Gruppen, über LAN oder WLAN
 * Lautstärke, Stummschaltung und Ausgabeverzögerung aus Music Assistant steuerbar
-* Display: Cover, Titel, Interpret, Album, Fortschritt, Uhr, Akkustand, Netz-Symbol
+* Display: Cover, Titel, Interpret, Album, Fortschritt, Uhr, Akkustand, Netz-Symbol, Stumm-Hinweis,
+  Symbole für Zufall und Wiederholen
+* Zufall und Wiederholen am Gerät umschaltbar (großes Rad drücken)
 * Helligkeit automatisch nach Lichtsensor oder fest
 * Menü: Netzwerkstatus, WLAN suchen und Passwort eingeben, Helligkeit, Neustart, Originaloberfläche
-* Presets 1–6 und weitere Tasten über Home Assistant frei belegbar
+* Mit Home Assistant: eigene Presets 1–6 je Radio, Plus-Taste fügt das Radio einer Gruppe hinzu
 * Startet nach dem Einschalten selbst; stürzt das Programm wiederholt ab, kommt die Originaloberfläche
 
 ## Voraussetzungen
@@ -108,6 +110,12 @@ Neustart · Originaloberfläche (bis zum nächsten Neustart).
 **Symbole oben rechts:** Netzwerkstecker = Kabel, Balken = WLAN-Signal; Akku mit Ladestand
 (farbig = lädt, rot = fast leer). Ohne Akku wird nichts angezeigt.
 
+**Wiedergabebildschirm:** Ein rotes Feld „stumm“ bleibt stehen, solange stumm geschaltet ist. Unten
+rechts erscheinen die Symbole für Zufall und Wiederholen (mit kleiner 1 bei „Titel wiederholen“).
+
+**Zufall / Wiederholen:** großes Rad drücken, drehen zum Wählen, drücken zum Umschalten (aus → alle →
+Titel). Pfeil links schließt, sonst verschwindet die Auswahl nach 8 Sekunden.
+
 **Kabel und WLAN:** Beim Ziehen des Kabels wechselt der Player nach wenigen Sekunden auf WLAN. Wird es
 im Betrieb wieder eingesteckt, bleibt er ohne Unterbrechung auf WLAN, bis die Verbindung neu aufgebaut
 wird (z. B. beim nächsten Einschalten).
@@ -128,6 +136,9 @@ genau diesem Radio. Belegt werden die Presets über Auswahlfelder auf der Gerät
 2. Auf Home Assistant (z. B. im SSH-Add-on, Python-Paket `websockets`), **je Radio einmal**:
    `WEBHOOK_ID=deine-id RADIO="Radio Küche" python3 tools/ha_radio.py`
    Mit `COPY_FROM="anderes Radio"` werden dessen Presets als Startwerte übernommen.
+
+Auf der Geräteseite gibt es außerdem **„Gruppe (Plus-Taste)“**: Die Plus-Taste nimmt das Radio in diese
+Sync-Gruppe auf oder wieder heraus.
 
 Zur Auswahl stehen alle Radiosender und die favorisierten Playlisten. `RADIO` muss genau dem Namen
 entsprechen, der bei `install.sh -n` angegeben wurde; wird ein Radio umbenannt, `/etc/sendspin-name`
@@ -151,6 +162,7 @@ anpassen und die Entitäten in Home Assistant entsprechend umbenennen.
   `ssh-keygen -R IP`
 * **Player erscheint nicht:** IP von Music Assistant prüfen (`/etc/sendspin-url`), Port 8927
 * **Aussetzer:** möglichst Netzwerkkabel verwenden
+* **Kein Ton:** Steht „stumm“ im Display? Dann das Lautstärkerad drücken.
 
 ## Technik
 Die Hardware: i.MX25 (ARM926, 400 MHz, ohne Gleitkommaeinheit), 64 MB RAM, 128 MB Flash, Display

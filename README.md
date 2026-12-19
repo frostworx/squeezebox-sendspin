@@ -10,7 +10,7 @@ display, buttons, wheels and a menu.
 ![Menu](docs/menu.png)
 
 > Hobby project without any warranty, not affiliated with Logitech or the Sendspin project.
-> Tested on **one** device (SqueezeOS 7.7.3, Linux 2.6.26). Use at your own risk.
+> Tested on **two** devices (SqueezeOS 7.7.3, Linux 2.6.26). Use at your own risk.
 >
 > **The on-screen menu is currently in German only.**
 
@@ -30,10 +30,12 @@ display, buttons, wheels and a menu.
 ## Features
 * PCM or FLAC playback at 44.1 and 48 kHz, in sync groups, over LAN or Wi-Fi
 * Volume, mute and output delay controllable from Music Assistant
-* Display: cover art, title, artist, album, progress, clock, battery level, network icon
+* Display: cover art, title, artist, album, progress, clock, battery level, network icon, mute badge,
+  shuffle and repeat icons
+* Shuffle and repeat can be toggled on the device (press the large wheel)
 * Brightness follows the light sensor, or set to a fixed level
 * Menu: network status, Wi-Fi scan and password entry, brightness, reboot, original interface
-* Presets 1-6 and further buttons freely assignable through Home Assistant
+* With Home Assistant: own presets 1-6 per radio, the Plus button adds the radio to a group
 * Starts on power-up; if the program keeps crashing, the original interface comes back
 
 ## Requirements
@@ -112,6 +114,12 @@ until the next reboot).
 **Icons top right:** network plug = cable, bars = Wi-Fi signal; battery with charge level
 (coloured = charging, red = almost empty). Without a battery nothing is shown.
 
+**Now-playing screen:** a red *stumm* (mute) badge stays while muted. Bottom right are the icons for
+shuffle and repeat (with a small 1 for repeat one).
+
+**Shuffle / repeat:** press the large wheel, turn to select, press to toggle (off → all → one). Arrow
+left closes it, otherwise it disappears after 8 seconds.
+
 **Cable and Wi-Fi:** when the cable is pulled, the player switches to Wi-Fi after a few seconds. If it
 is plugged in again while running, the player stays on Wi-Fi without interruption until the connection
 is set up anew (for example at the next power-on).
@@ -132,6 +140,9 @@ selected item on exactly that radio. Presets are assigned with drop-down fields 
 2. On Home Assistant (for example in the SSH add-on, Python package `websockets`), **once per radio**:
    `WEBHOOK_ID=your-id RADIO="Kitchen Radio" python3 tools/ha_radio.py`
    With `COPY_FROM="other radio"` its presets are taken over as initial values.
+
+The device page also has **"Gruppe (Plus-Taste)"** (group for the Plus button): Plus adds the radio to
+this sync group or removes it.
 
 All radio stations and your favourite playlists are offered. `RADIO` has to match the name given to
 `install.sh -n` exactly; if you rename a radio, adjust `/etc/sendspin-name` and rename the entities in
@@ -155,6 +166,7 @@ Home Assistant accordingly.
   `ssh-keygen -R IP`
 * **Player does not show up:** check the Music Assistant IP (`/etc/sendspin-url`), port 8927
 * **Dropouts:** use a network cable if possible
+* **No sound:** does the display say *stumm*? Press the volume wheel.
 
 ## Internals
 Hardware: i.MX25 (ARM926, 400 MHz, no FPU), 64 MB RAM, 128 MB flash, 320×240 display. The program
