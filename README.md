@@ -99,7 +99,7 @@ Running it again updates the installation.
 | Rewind, Forward | previous / next track |
 | Power | mute and display off, press again to wake up |
 | Home | open / close the menu |
-| Large wheel | in the menu: select, press = confirm; otherwise choose a preset and start it |
+| Large wheel | turn: choose a preset, press = start it; press without turning: shuffle / repeat; in the menu: select and confirm |
 | Arrow left | back; deletes a character during password entry |
 | Preset 1-6 | via Home Assistant |
 | Plus | add the radio to / remove it from the selected group (chosen on its device page in Home Assistant) |

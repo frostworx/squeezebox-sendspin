@@ -96,7 +96,7 @@ Ein erneuter Aufruf aktualisiert die Installation.
 | Spulen | voriger / nächster Titel |
 | Power | stumm und Display aus, erneut drücken zum Aufwecken |
 | Haus | Menü öffnen / schließen |
-| Großes Rad | im Menü wählen, drücken = bestätigen; sonst Preset wählen und starten |
+| Großes Rad | drehen: Preset wählen, drücken = starten; drücken ohne Drehen: Zufall / Wiederholen; im Menü: wählen und bestätigen |
 | Pfeil links | zurück; bei der Passworteingabe Zeichen löschen |
 | Preset 1–6 | über Home Assistant |
 | Plus | Radio in die gewählte Gruppe aufnehmen / herausnehmen (Auswahl auf der Geräteseite in Home Assistant) |

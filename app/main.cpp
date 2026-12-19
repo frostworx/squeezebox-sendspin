@@ -163,6 +163,8 @@ int main(int argc, char** argv) {
     if (!display) fprintf(stderr, "Display nicht verfuegbar\n");
     radio::Keys keys;
     radio::Menu menu;
+    int64_t opt_until = 0, preset_until = 0;  // Overlay Zufall/Wiederholen offen bis; Preset-Bestaetigung bis
+    int opt_sel = 0, shown_modes = -1;
     bool shown_muted = false;
     radio::Battery battery;
     radio::Link link;
@@ -198,10 +200,17 @@ int main(int argc, char** argv) {
                     next_frame = 0;
                     return;
                 }
+                if (code == REL_WHEEL && opt_until) {
+                    opt_sel = 1 - opt_sel;
+                    opt_until = now_ms() + 8000;
+                    st.dirty = true;
+                    next_frame = 0;
+                    return;
+                }
                 if (code == REL_WHEEL) {  // grosses Rad: Preset waehlen (rechts = negativ)
                     st.preset = (st.preset - 1 + (value < 0 ? 1 : 5)) % 6 + 1;
                     st.key_text = "Preset " + std::to_string(st.preset) + " - druecken";
-                    st.key_until = now_ms() + 4000;
+                    st.key_until = preset_until = now_ms() + 4000;
                     st.dirty = true;
                     next_frame = 0;
                     return;
@@ -243,12 +252,35 @@ int main(int argc, char** argv) {
                     next_frame = 0;
                     return;
                 }
+                if (opt_until && (code == KEY_RIGHT || code == KEY_LEFT || code == KEY_HOME)) {
+                    if (code != KEY_RIGHT) {
+                        opt_until = 0;
+                    } else {
+                        const auto& cs = control.get_controller_state();
+                        send(opt_sel == 0 ? (cs.shuffle ? SendspinControllerCommand::UNSHUFFLE
+                                                        : SendspinControllerCommand::SHUFFLE)
+                             : cs.repeat == SendspinRepeatMode::OFF ? SendspinControllerCommand::REPEAT_ALL
+                             : cs.repeat == SendspinRepeatMode::ALL ? SendspinControllerCommand::REPEAT_ONE
+                                                                    : SendspinControllerCommand::REPEAT_OFF);
+                        opt_until = now_ms() + 8000;
+                    }
+                    st.dirty = true;
+                    next_frame = 0;
+                    return;
+                }
                 switch (code) {
                     case KEY_RIGHT:  // grosses Rad gedrueckt
-                        if (st.key_until) {
+                        if (now_ms() < preset_until) {
                             const std::string nr = std::to_string(st.preset);
                             radio::notify_ha(name, "preset_" + nr);
                             show("Preset " + nr);
+                            preset_until = 0;
+                        } else {  // Overlay Zufall / Wiederholen
+                            opt_until = now_ms() + 8000;
+                            opt_sel = 0;
+                            st.key_until = 0;
+                            st.dirty = true;
+                            next_frame = 0;
                         }
                         break;
                     case KEY_PLAY: send(SendspinControllerCommand::PLAY); break;
@@ -276,6 +308,18 @@ int main(int argc, char** argv) {
                 }
             }
         });
+        if (opt_until) {
+            const auto& cs = control.get_controller_state();
+            const int modes = int(cs.shuffle) * 4 + int(cs.repeat);
+            if (now_ms() >= opt_until) {
+                opt_until = 0;
+                st.dirty = true;
+            } else if (modes != shown_modes) {
+                st.dirty = true;
+                next_frame = 0;
+            }
+            shown_modes = modes;
+        }
         sink.set_volume(player.get_volume());
         sink.set_muted(player.get_muted());
         if (player.get_muted() != shown_muted) {
@@ -368,6 +412,21 @@ int main(int argc, char** argv) {
                     screen.text("stumm", 92, 7, 62, 1, 17, true, radio::WHITE, true);
                 }
                 if (st.key_until) screen.text(st.key_text, 0, 204, radio::W, 1, 20, true, radio::ACCENT, true);
+                if (opt_until) {  // Overlay: Zufall und Wiederholen
+                    const auto& cs = control.get_controller_state();
+                    const std::string rows[2] = {
+                        std::string("Zufall: ") + (cs.shuffle ? "an" : "aus"),
+                        std::string("Wiederholen: ") + (cs.repeat == SendspinRepeatMode::OFF   ? "aus"
+                                                        : cs.repeat == SendspinRepeatMode::ALL ? "alle"
+                                                                                               : "Titel")};
+                    screen.fill(28, 62, 264, 112, radio::ACCENT);
+                    screen.fill(30, 64, 260, 108, radio::BG);
+                    for (int i = 0; i < 2; i++) {
+                        if (i == opt_sel) screen.fill(38, 76 + i * 44, 244, 36, radio::DARK);
+                        screen.text(rows[i], 38, 83 + i * 44, 244, 1, 21, i == opt_sel,
+                                    i == opt_sel ? radio::WHITE : radio::GREY, true);
+                    }
+                }
                 base = screen.save();
             } else {
                 screen.restore(base);
