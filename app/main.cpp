@@ -303,7 +303,7 @@ int main(int argc, char** argv) {
                         st.dirty = true;
                         break;
                     case KEY_SLEEP: radio::notify_ha(name, "glocke"); show("Glocke"); break;
-                    case KEY_KPPLUS: radio::notify_ha(name, "plus"); show("Plus"); break;
+                    case KEY_KPPLUS: radio::notify_ha(name, "plus"); break;  // Gruppe rein/raus
                     default: show("Taste " + std::to_string(dev) + "/" + std::to_string(code));
                 }
             }
