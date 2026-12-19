@@ -161,6 +161,7 @@ int main(int argc, char** argv) {
     if (!display) fprintf(stderr, "Display nicht verfuegbar\n");
     radio::Keys keys;
     radio::Menu menu;
+    bool shown_muted = false;
     radio::Battery battery;
     radio::Link link;
     int64_t next_battery = 0;
@@ -275,6 +276,11 @@ int main(int argc, char** argv) {
         });
         sink.set_volume(player.get_volume());
         sink.set_muted(player.get_muted());
+        if (player.get_muted() != shown_muted) {
+            shown_muted = player.get_muted();
+            st.dirty = true;
+            next_frame = 0;
+        }
         if (player.get_volume() != saved && now_ms() > st.volume_until) {
             saved = player.get_volume();
             if (FILE* f = fopen(vol_file.c_str(), "w")) {
@@ -342,7 +348,7 @@ int main(int argc, char** argv) {
                     radio::draw_battery(screen, battery, 284, 10);
                     radio::draw_link(screen, link, 214, 9);
                 } else {
-                    screen.text(title, 10, 6, 145, 1, 18, false, radio::GREY);
+                    screen.text(title, 10, 6, player.get_muted() ? 78 : 145, 1, 18, false, radio::GREY);
                     screen.text(clock, 160, 6, 50, 1, 18, false, radio::GREY);
                     radio::draw_battery(screen, battery, 284, 10);
                     radio::draw_link(screen, link, 214, 9);
@@ -354,6 +360,10 @@ int main(int argc, char** argv) {
                     int y = screen.text(st.track.title, x, 34, w, 4, 22, true, radio::WHITE);
                     y = screen.text(st.track.artist, x, y + 8, w, 2, 19, false, radio::ACCENT);
                     screen.text(st.track.album, 10, 176, radio::W - 20, 1, 17, false, radio::GREY);
+                }
+                if (player.get_muted()) {  // bleibt stehen, solange stumm geschaltet ist
+                    screen.fill(92, 5, 62, 22, radio::rgb(200, 40, 35));
+                    screen.text("stumm", 92, 7, 62, 1, 17, true, radio::WHITE, true);
                 }
                 if (st.key_until) screen.text(st.key_text, 0, 204, radio::W, 1, 20, true, radio::ACCENT, true);
                 base = screen.save();
