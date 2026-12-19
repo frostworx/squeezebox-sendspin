@@ -1,9 +1,9 @@
 #!/bin/sh
-# Holt die Abhaengigkeiten, richtet den Cross-Compiler (Zig) ein und baut build/sendspin-radio.
+# Fetches the dependencies, sets up the cross compiler (Zig) and builds build/sendspin-radio.
 set -e
 cd "$(dirname "$0")"
 D=$PWD
-fetch() {  # Verzeichnis URL Commit
+fetch() {  # directory URL commit
     [ -d "$1" ] && return
     git init -q "$1"
     git -C "$1" fetch -q --depth 1 "$2" "$3"
@@ -17,7 +17,7 @@ git -C sendspin-cpp apply --reverse --check ../patches/sendspin-cpp-linux-2.6.26
 [ -d .venv ] || python3 -m venv .venv
 .venv/bin/pip -q install ziglang==0.17.1 cmake ninja
 
-# Zig bringt fuer ARMv5 keine atomaren Operationen mit, daher tc/atomics_armv5.c
+# Zig ships no atomic operations for ARMv5, hence tc/atomics_armv5.c
 ZIG="$D/.venv/bin/python -m ziglang"
 FLAGS="-target arm-linux-musleabi -mcpu=arm926ej_s -fno-sanitize=undefined"
 $ZIG cc $FLAGS -O2 -c tc/atomics_armv5.c -o tc/atomics.o

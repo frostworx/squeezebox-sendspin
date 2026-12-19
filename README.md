@@ -12,7 +12,7 @@ display, buttons, wheels and a menu.
 > Hobby project without any warranty, not affiliated with Logitech or the Sendspin project.
 > Tested on **two** devices (**Squeezebox firmware 7.7.3 r16676**, Linux 2.6.26). Use at your own risk.
 >
-> Display languages: English, German, French, Spanish, Dutch (installer messages are in German).
+> Display languages: English, German, French, Spanish, Dutch.
 
 ## Contents
 * [Features](#features)
@@ -92,7 +92,7 @@ Example for a second device:
     ./install.sh -m 192.168.1.10 -n Kitchen 192.168.1.51
 
 The script asks for the password once, checks that the target really is a Squeezebox Radio, copies
-the files with checksum verification and reboots the radio. (Its messages are in German.) It only
+the files with checksum verification and reboots the radio. It only
 adds new files:
 
 | File on the radio | Purpose |

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Release-Paket nach dist/ packen (vorher ./setup.sh).
+# Pack the release archive into dist/ (run ./setup.sh first).
 set -eu
 cd "$(dirname "$0")/.."
 P=dist/squeezebox-sendspin
@@ -18,9 +18,9 @@ done
 cp stb/LICENSE $P/licenses/stb-LICENSE
 cp .venv/lib/python3*/site-packages/ziglang/lib/libc/musl/COPYRIGHT $P/licenses/musl-COPYRIGHT
 cp .venv/lib/python3*/site-packages/ziglang/lib/libcxx/LICENSE.TXT $P/licenses/libcxx-LICENSE.TXT
-# nichts Privates ausliefern
+# never ship anything private
 if grep -rqaE "/home/|192\.168\.(12[0-9])\.|squeezebox_[0-9a-f]{12}|kenfenheuer\.net" $P; then
-    echo "Private Angaben im Paket gefunden:" >&2
+    echo "Private data found in the package:" >&2
     grep -rlaE "/home/|192\.168\.(12[0-9])\.|squeezebox_[0-9a-f]{12}|kenfenheuer\.net" $P >&2
     exit 1
 fi

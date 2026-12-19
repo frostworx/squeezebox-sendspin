@@ -1,10 +1,10 @@
 #!/bin/sh
-# Installiert oder entfernt den Sendspin-Player auf einer Squeezebox Radio.
+# Installs or removes the Sendspin player on a Squeezebox Radio.
 #
-#   ./install.sh -m IP-MUSIC-ASSISTANT [-n Name] [-t Titel] [-l de|en|fr|es|nl] [-H IP-HOME-ASSISTANT -w WEBHOOK-ID] IP-RADIO
-#   ./install.sh -u IP-RADIO            # entfernen, Originaloberflaeche wiederherstellen
+#   ./install.sh -m MUSIC-ASSISTANT-IP [-n name] [-t title] [-l de|en|fr|es|nl] [-H HOME-ASSISTANT-IP -w WEBHOOK-ID] RADIO-IP
+#   ./install.sh -u RADIO-IP            # uninstall, restore the original interface
 #
-# Voraussetzung: SSH auf dem Radio aktiv und build/sendspin-radio vorhanden (Release oder ./setup.sh).
+# Requires SSH enabled on the radio and build/sendspin-radio (from a release or ./setup.sh).
 set -eu
 cd "$(dirname "$0")"
 
@@ -27,18 +27,18 @@ shift $((OPTIND - 1))
 IP=$1
 
 TMP=$(mktemp -d)
-# Eine Verbindung fuer alles: das Passwort wird nur einmal abgefragt
+# One connection for everything, so the password is asked only once
 SSH_OPTS="-o HostKeyAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group14-sha1,diffie-hellman-group1-sha1
  -o Ciphers=+aes128-cbc -o MACs=+hmac-sha1 -o ConnectTimeout=10
  -o ControlMaster=auto -o ControlPath=$TMP/s -o ControlPersist=60"
 r() { ssh $SSH_OPTS "root@$IP" "$@"; }
 trap 'ssh $SSH_OPTS -O exit "root@$IP" 2>/dev/null || true; rm -rf "$TMP"' EXIT
 
-# Datei uebertragen und per Pruefsumme bestaetigen (der alte SSH-Server meldet
-# nach Uebertragungen gelegentlich einen Fehler, obwohl alles angekommen ist)
-put() {  # Quelle Ziel Rechte
+# Copy a file and confirm it by checksum (the old SSH server sometimes reports an
+# error after a transfer although everything arrived)
+put() {  # source target mode
     sum=$(md5sum "$1" | cut -d' ' -f1)
-    for versuch in 1 2 3; do
+    for attempt in 1 2 3; do
         r "cat > $2.neu" < "$1" || true
         if r "md5sum $2.neu" | grep -q "^$sum"; then
             r "rm -f $2; mv $2.neu $2; chmod $3 $2" || true
@@ -49,25 +49,25 @@ put() {  # Quelle Ziel Rechte
         fi
         sleep 2
     done
-    echo "Uebertragung von $1 fehlgeschlagen" >&2
+    echo "Copying $1 failed" >&2
     exit 1
 }
 
-echo "Verbinde mit $IP (Passwort des Radios, ab Werk: 1234) ..."
-r "grep -q 'Baby Board' /proc/cpuinfo" || { echo "Keine Verbindung, oder das ist keine Squeezebox Radio." >&2; exit 1; }
+echo "Connecting to $IP (radio password, factory default: 1234) ..."
+r "grep -q 'Baby Board' /proc/cpuinfo" || { echo "No connection, or this is not a Squeezebox Radio." >&2; exit 1; }
 
 if [ $REMOVE -eq 1 ]; then
     r "rm -f /etc/init.d/rcS.local /etc/init.d/sendspin-radio.sh /usr/bin/sendspin-radio /etc/sendspin-* /etc/.sendspin*; sync" || true
-    echo "Entfernt. Das Radio startet neu in die Originaloberflaeche."
+    echo "Removed. The radio restarts into the original interface."
     r "(sleep 1; reboot) >/dev/null 2>&1 </dev/null &" || true
     exit 0
 fi
 
 [ -n "$MA" ] || usage
-[ -z "$HA$WEBHOOK" ] || { [ -n "$HA" ] && [ -n "$WEBHOOK" ]; } || { echo "-H und -w gehoeren zusammen." >&2; exit 1; }
-[ -f build/sendspin-radio ] || { echo "build/sendspin-radio fehlt - zuerst ./setup.sh ausfuehren." >&2; exit 1; }
+[ -z "$HA$WEBHOOK" ] || { [ -n "$HA" ] && [ -n "$WEBHOOK" ]; } || { echo "-H and -w must be used together." >&2; exit 1; }
+[ -f build/sendspin-radio ] || { echo "build/sendspin-radio is missing - run ./setup.sh first." >&2; exit 1; }
 
-echo "Kopiere Dateien ..."
+echo "Copying files ..."
 put build/sendspin-radio /usr/bin/sendspin-radio 755
 put radio/sendspin-radio.sh /etc/init.d/sendspin-radio.sh 755
 put radio/sendspin-mixer.sh /etc/sendspin-mixer.sh 755
@@ -77,19 +77,19 @@ printf '%s\n' "$TITEL" > "$TMP/titel"
 put "$TMP/url" /etc/sendspin-url 644
 put "$TMP/name" /etc/sendspin-name 644
 put "$TMP/titel" /etc/sendspin-titel 644
-# Ohne -l bleibt die im Menue gewaehlte Sprache (Werkseinstellung: Englisch)
+# Without -l the language chosen in the menu is kept (factory default: English)
 if [ -n "$SPRACHE" ]; then
     printf '%s\n' "$SPRACHE" > "$TMP/sprache"
     put "$TMP/sprache" /etc/sendspin-sprache 644
 fi
-# Ohne -H/-w bleibt eine vorhandene Einstellung erhalten
+# Without -H/-w an existing setting is kept
 if [ -n "$HA" ]; then
     printf '%s 8123 %s\n' "$HA" "$WEBHOOK" > "$TMP/ha"
     put "$TMP/ha" /etc/sendspin-ha 600
 fi
-# Zuletzt der Autostart, damit ein Abbruch vorher nichts veraendert
+# Autostart last, so an earlier abort changes nothing
 put radio/rcS.local /etc/init.d/rcS.local 755
 
 r "rm -f /etc/sendspin-aus /etc/sendspin-einmal; sync" || true
 r "(sleep 1; reboot) >/dev/null 2>&1 </dev/null &" || true
-echo "Fertig. Das Radio startet neu und erscheint in etwa einer Minute als \"$NAME\" in Music Assistant."
+echo "Done. The radio restarts and appears as \"$NAME\" in Music Assistant in about a minute."

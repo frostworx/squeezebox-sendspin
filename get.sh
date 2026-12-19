@@ -1,14 +1,14 @@
 #!/bin/sh
-# Laedt das neueste fertige Release und installiert es auf einem Radio (ohne selbst zu bauen).
+# Downloads the latest release and installs it on a radio (no build needed).
 #
-#   ./get.sh -m IP-MUSIC-ASSISTANT [-n Name] [-t Titel] [-l de|en|fr|es|nl] [-H IP-HOME-ASSISTANT -w WEBHOOK-ID] IP-RADIO
-#   ./get.sh -u IP-RADIO
+#   ./get.sh -m MUSIC-ASSISTANT-IP [-n name] [-t title] [-l de|en|fr|es|nl] [-H HOME-ASSISTANT-IP -w WEBHOOK-ID] RADIO-IP
+#   ./get.sh -u RADIO-IP
 set -eu
 URL=https://github.com/olafkenfenheuer/squeezebox-sendspin/releases/latest/download
 FILE=squeezebox-sendspin.tar.gz
 DIR=$(mktemp -d)
 trap 'rm -rf "$DIR"' EXIT
-echo "Lade das neueste Release ..."
+echo "Downloading the latest release ..."
 curl -fsSL -o "$DIR/$FILE" "$URL/$FILE"
 curl -fsSL -o "$DIR/$FILE.sha256" "$URL/$FILE.sha256"
 (cd "$DIR" && sha256sum -c --quiet "$FILE.sha256")
