@@ -14,7 +14,7 @@ Playlisten aus /tmp/lib.json (siehe ma_library.py). Erneutes Ausfuehren ist unsc
 import asyncio, json, os, re, urllib.request, websockets
 
 TOKEN = os.environ["SUPERVISOR_TOKEN"]
-WEBHOOK = os.environ["WEBHOOK_ID"]      # wie HA_WEBHOOK_ID in app/config.h
+WEBHOOK = os.environ["WEBHOOK_ID"]      # dieselbe wie bei install.sh -w
 RADIO = os.environ["RADIO"]
 COPY_FROM = os.environ.get("COPY_FROM", "")
 LIB = json.load(open("/tmp/lib.json"))
