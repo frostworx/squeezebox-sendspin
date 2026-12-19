@@ -7,7 +7,7 @@ Aus einer alten Squeezebox Radio wird ein [Sendspin](https://github.com/Sendspin
 spielt. Das Linux auf dem Gerät bleibt, nur die Logitech-Oberfläche wird durch ein eigenes, kleines
 C++-Programm ersetzt, mit Anzeige, Tasten, Drehrädern und Menü.
 
-![Wiedergabe](docs/wiedergabe.png) ![Menü](docs/menu.png)
+![Wiedergabe](docs/screen-wiedergabe.png) ![Menü](docs/screen-menue.png)
 
 > Hobbyprojekt ohne Gewähr, nicht mit Logitech oder dem Sendspin-Projekt verbunden.
 > Getestet mit **zwei** Geräten (SqueezeOS 7.7.3, Linux 2.6.26). Benutzung auf eigenes Risiko.
