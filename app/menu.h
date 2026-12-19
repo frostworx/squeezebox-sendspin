@@ -130,6 +130,30 @@ inline void draw_link(Screen& sc, const Link& l, int x, int y) {
         sc.fill(x + i * 5, y + 9 - i * 3, 3, 3 + i * 3, i < l.bars ? GREY : DARK);
 }
 
+/// Symbole fuer Zufall und Wiederholen, je 18 x 14 Pixel.
+inline void draw_modes(Screen& sc, bool shuffle, bool repeat, bool one, int x, int y) {
+    static const char* const SHUFFLE[14] = {
+        "..................", ".............##...", ".............###..", "###.....##########",
+        "####...###########", "...##.##.....###..", "....###......##...", "....###......##...",
+        "...##.##.....###..", "####...###########", "###.....##########", ".............###..",
+        ".............##...", ".................."};
+    static const char* const REPEAT[14] = {
+        "............#.....", "............##....", "...##############.", "..###############.",
+        ".##.........##....", ".##.........#..##.", ".##............##.", ".##............##.",
+        ".##..#.........##.", "....##.........##.", ".###############..", ".##############...",
+        "....##............", ".....#............"};
+    auto icon = [&](const char* const* rows, int px) {
+        for (int r = 0; r < 14; r++)
+            for (int c = 0; c < 18; c++)
+                if (rows[r][c] == '#') sc.fill(px + c, y + r, 1, 1, ACCENT);
+    };
+    if (shuffle) icon(SHUFFLE, repeat ? x - 28 : x);
+    if (repeat) {
+        icon(REPEAT, x);
+        if (one) sc.text("1", x + 19, y - 1, 9, 1, 14, true, ACCENT);
+    }
+}
+
 class Menu {
 public:
     int brightness{0};  // 0 = automatisch, sonst Prozent

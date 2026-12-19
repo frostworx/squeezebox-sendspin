@@ -308,17 +308,15 @@ int main(int argc, char** argv) {
                 }
             }
         });
-        if (opt_until) {
-            const auto& cs = control.get_controller_state();
-            const int modes = int(cs.shuffle) * 4 + int(cs.repeat);
-            if (now_ms() >= opt_until) {
-                opt_until = 0;
-                st.dirty = true;
-            } else if (modes != shown_modes) {
-                st.dirty = true;
-                next_frame = 0;
-            }
+        if (opt_until && now_ms() >= opt_until) {
+            opt_until = 0;
+            st.dirty = true;
+        }
+        const int modes = int(control.get_controller_state().shuffle) * 4 + int(control.get_controller_state().repeat);
+        if (modes != shown_modes) {
             shown_modes = modes;
+            st.dirty = true;
+            next_frame = 0;
         }
         sink.set_volume(player.get_volume());
         sink.set_muted(player.get_muted());
@@ -406,6 +404,9 @@ int main(int argc, char** argv) {
                     int y = screen.text(st.track.title, x, 34, w, 4, 22, true, radio::WHITE);
                     y = screen.text(st.track.artist, x, y + 8, w, 2, 19, false, radio::ACCENT);
                     screen.text(st.track.album, 10, 176, radio::W - 20, 1, 17, false, radio::GREY);
+                    const auto& cs = control.get_controller_state();
+                    radio::draw_modes(screen, cs.shuffle, cs.repeat != SendspinRepeatMode::OFF,
+                                      cs.repeat == SendspinRepeatMode::ONE, 282, 200);
                 }
                 if (player.get_muted()) {  // bleibt stehen, solange stumm geschaltet ist
                     screen.fill(92, 5, 62, 22, radio::rgb(200, 40, 35));
