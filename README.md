@@ -13,7 +13,7 @@ display, buttons, wheels and a menu.
 > Tested on **two** devices (**Squeezebox firmware 7.7.3 r16676**, Linux 2.6.26). Use at your own risk.
 >
 **Display switch in Home Assistant:** every radio gets a light "<radio> Display" (on, off, brightness) and a "Screen off" selection (never, 1, 5, 15, 60 minutes, same as in the menu).
-`tools/ha_display.py` generates the HA package, the automation from `tools/ha_radio.py` receives the status
+`tools/ha_display.py` adds both to the radio's device page, the automation from `tools/ha_radio.py` receives the status
 reports. For this the radio listens on port 8929 (only with `-H`/`-w`; commands need the webhook ID). A key on
 the radio wakes the display even when HA switched it off.
 

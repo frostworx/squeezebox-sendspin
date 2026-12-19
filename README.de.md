@@ -118,7 +118,7 @@ Ein erneuter Aufruf aktualisiert die Installation.
 | Glocke | Meldung an Home Assistant |
 
 **Display-Schalter in Home Assistant:** Je Radio gibt es ein Licht „<Radio> Display“ (ein, aus, Helligkeit) und eine Auswahl „Display aus“ (nie, 1, 5, 15, 60 Minuten; wie im Menü).
-`tools/ha_display.py` erzeugt das HA-Paket, die Automation aus `tools/ha_radio.py` nimmt die Statusmeldungen
+`tools/ha_display.py` richtet beides auf der Geräteseite ein, die Automation aus `tools/ha_radio.py` nimmt die Statusmeldungen
 an. Das Radio hört dafür auf Port 8929 (nur mit `-H`/`-w`, Befehle brauchen die Webhook-ID). Eine Taste am
 Radio weckt das Display auch dann, wenn HA es ausgeschaltet hat.
 
