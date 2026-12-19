@@ -102,7 +102,8 @@ Running it again updates the installation.
 | Large wheel | in the menu: select, press = confirm; otherwise choose a preset and start it |
 | Arrow left | back; deletes a character during password entry |
 | Preset 1-6 | via Home Assistant |
-| Bell, Plus | reported to Home Assistant |
+| Plus | add the radio to / remove it from the group (Home Assistant, `GROUP=...` for `ha_radio.py`) |
+| Bell | reported to Home Assistant |
 
 **Menu:** *Netzwerk* (network: Wi-Fi name, IP addresses, connection) · *WLAN wählen* (choose Wi-Fi) ·
 *Helligkeit* (brightness) · *Info* · *Neustart* (reboot) · *Originaloberfläche* (original interface,

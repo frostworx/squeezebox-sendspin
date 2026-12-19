@@ -3,12 +3,14 @@
 
 Laeuft auf dem Home-Assistant-Rechner (z. B. SSH-Add-on, Paket websockets). Je Radio einmal:
 
-    WEBHOOK_ID=... RADIO="Radio 2" [COPY_FROM="Radio"] python3 ha_radio.py
+    WEBHOOK_ID=... RADIO="Radio 2" [COPY_FROM="Radio"] [GROUP=media_player.meine_gruppe] python3 ha_radio.py
+
+Mit GROUP (Sync-Gruppe aus Music Assistant) nimmt die Plus-Taste das Radio auf oder heraus.
 
 RADIO ist der Name des Players in Music Assistant. Zur Auswahl stehen die Sender und favorisierten
 Playlisten aus /tmp/lib.json (siehe ma_library.py). Erneutes Ausfuehren ist unschaedlich.
 """
-import asyncio, json, os, re, urllib.request, websockets
+import asyncio, json, os, re, urllib.error, urllib.request, websockets
 
 TOKEN = os.environ["SUPERVISOR_TOKEN"]
 WEBHOOK = os.environ["WEBHOOK_ID"]      # wie HA_WEBHOOK_ID in app/config.h
@@ -28,21 +30,41 @@ def rest(path, data=None):
     return json.loads(urllib.request.urlopen(req, timeout=60).read())
 
 
-AUTOMATION = {
-    "alias": "Squeezebox Radio Tasten",
-    "description": "Preset-Tasten: spielt auf dem gedrueckten Radio, was in input_text.<radio>_preset_N steht",
-    "triggers": [{"trigger": "webhook", "webhook_id": WEBHOOK, "local_only": True, "allowed_methods": ["POST"]}],
-    "variables": {
-        "knopf": "{{ trigger.json.button }}",
-        "radio": "{{ trigger.json.radio | slugify }}",
-        "medium": "{{ states('input_text.' ~ radio ~ '_' ~ knopf) }}",
-    },
-    "conditions": [{"condition": "template",
-                    "value_template": "{{ knopf.startswith('preset_') and medium not in ['', 'unknown', 'unavailable'] }}"}],
-    "actions": [{"action": "music_assistant.play_media", "target": {"entity_id": "media_player.{{ radio }}"},
-                 "data": {"media_id": "{{ medium }}", "enqueue": "replace"}}],
-    "mode": "restart",
-}
+def automation(group):
+    is_preset = "{{ knopf.startswith('preset_') and medium not in ['', 'unknown', 'unavailable'] }}"
+    member = "{{ 'media_player.' ~ radio in (state_attr(gruppe, 'group_members') or []) }}"
+    return {
+        "alias": "Squeezebox Radio Tasten",
+        "description": "Preset-Tasten spielen input_text.<radio>_preset_N auf dem gedrueckten Radio; "
+                       "Plus nimmt es in die Gruppe auf oder heraus",
+        "triggers": [{"trigger": "webhook", "webhook_id": WEBHOOK, "local_only": True, "allowed_methods": ["POST"]}],
+        "variables": {
+            "knopf": "{{ trigger.json.button }}",
+            "radio": "{{ trigger.json.radio | slugify }}",
+            "medium": "{{ states('input_text.' ~ radio ~ '_' ~ knopf) }}",
+            "gruppe": group,
+        },
+        "conditions": [],
+        "actions": [{"choose": [
+            {"conditions": [{"condition": "template", "value_template": is_preset}],
+             "sequence": [{"action": "music_assistant.play_media", "target": {"entity_id": "media_player.{{ radio }}"},
+                           "data": {"media_id": "{{ medium }}", "enqueue": "replace"}}]},
+            {"conditions": [{"condition": "template", "value_template": "{{ knopf == 'plus' and gruppe != '' }}"}],
+             "sequence": [{"if": [{"condition": "template", "value_template": member}],
+                           "then": [{"action": "media_player.unjoin", "target": {"entity_id": "media_player.{{ radio }}"}}],
+                           "else": [{"action": "media_player.join", "target": {"entity_id": "{{ gruppe }}"},
+                                     "data": {"group_members": ["media_player.{{ radio }}"]}}]}]},
+        ]}],
+        "mode": "restart",
+    }
+
+
+def current_group():
+    """Gruppe aus der bestehenden Automation behalten, wenn GROUP nicht angegeben ist."""
+    try:
+        return rest("config/automation/config/squeezebox_radio_tasten")["variables"].get("gruppe", "")
+    except (urllib.error.HTTPError, KeyError):
+        return ""
 
 
 async def main():
@@ -99,7 +121,7 @@ async def main():
                 if created and created[0] != select:
                     await call("config/entity_registry/update", entity_id=created[0], new_entity_id=select)
 
-        rest("config/automation/config/squeezebox_radio_tasten", AUTOMATION)
+        rest("config/automation/config/squeezebox_radio_tasten", automation(os.environ.get("GROUP") or current_group()))
         await asyncio.sleep(3)
         for i in range(1, 7):
             state = rest(f"states/select.{me}_preset_{i}")
