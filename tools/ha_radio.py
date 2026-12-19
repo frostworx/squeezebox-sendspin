@@ -47,6 +47,17 @@ def automation():
         },
         "conditions": [],
         "actions": [{"choose": [
+            {"conditions": [{"condition": "template", "value_template":
+                             "{{ knopf == 'status' and states['input_boolean.' ~ radio ~ '_display'] is not none }}"}],
+             "sequence": [
+                 {"action": "input_text.set_value", "target": {"entity_id": "input_text.{{ radio }}_ip"},
+                  "data": {"value": "{{ trigger.json.ip }}"}},
+                 {"action": "input_number.set_value", "target": {"entity_id": "input_number.{{ radio }}_display_level"},
+                  "data": {"value": "{{ trigger.json.level }}"}},
+                 {"action": "input_number.set_value", "target": {"entity_id": "input_number.{{ radio }}_display_timeout"},
+                  "data": {"value": "{{ trigger.json.timeout }}"}},
+                 {"action": "input_boolean.turn_{{ trigger.json.display }}",
+                  "target": {"entity_id": "input_boolean.{{ radio }}_display"}}]},
             {"conditions": [{"condition": "template", "value_template": is_preset}],
              "sequence": [{"action": "music_assistant.play_media", "target": {"entity_id": "media_player.{{ radio }}"},
                            "data": {"media_id": "{{ medium }}", "enqueue": "replace"}}]},
@@ -56,7 +67,7 @@ def automation():
                            "else": [{"action": "media_player.join", "target": {"entity_id": "{{ gruppe }}"},
                                      "data": {"group_members": ["media_player.{{ radio }}"]}}]}]},
         ]}],
-        "mode": "restart",
+        "mode": "queued",
     }
 
 

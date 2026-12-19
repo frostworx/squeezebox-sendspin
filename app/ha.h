@@ -2,6 +2,7 @@
 // Was ein Knopf ausloest, entscheidet die Automation dort.
 #pragma once
 #include <arpa/inet.h>
+#include <atomic>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <sys/time.h>
@@ -40,9 +41,26 @@ struct Ha {
 };
 inline Ha ha;
 
-inline void notify_ha(const std::string& name, const std::string& button) {
+/// Eigene Adresse auf dem Weg zu Home Assistant (Kabel oder WLAN), leer ohne Netz.
+inline std::string own_ip() {
+    const int s = socket(AF_INET, SOCK_DGRAM, 0);
+    if (s < 0) return "";
+    sockaddr_in a{};
+    a.sin_family = AF_INET;
+    a.sin_port = htons(ha.port);
+    inet_pton(AF_INET, ha.host.c_str(), &a.sin_addr);
+    socklen_t len = sizeof(a);
+    char out[INET_ADDRSTRLEN] = "";
+    if (connect(s, reinterpret_cast<sockaddr*>(&a), sizeof(a)) == 0 &&
+        getsockname(s, reinterpret_cast<sockaddr*>(&a), &len) == 0)
+        inet_ntop(AF_INET, &a.sin_addr, out, sizeof(out));
+    close(s);
+    return out;
+}
+
+inline void notify_ha(const std::string& name, const std::string& button, const std::string& extra = "") {
     if (ha.host.empty()) return;
-    std::thread([name, button] {
+    std::thread([name, button, extra] {
         const int s = socket(AF_INET, SOCK_STREAM, 0);
         if (s < 0) return;
         const timeval tv{3, 0};
@@ -53,7 +71,7 @@ inline void notify_ha(const std::string& name, const std::string& button) {
         a.sin_port = htons(ha.port);
         inet_pton(AF_INET, ha.host.c_str(), &a.sin_addr);
         if (connect(s, reinterpret_cast<sockaddr*>(&a), sizeof(a)) == 0) {
-            const std::string body = "{\"radio\":\"" + name + "\",\"button\":\"" + button + "\"}";
+            const std::string body = "{\"radio\":\"" + name + "\",\"button\":\"" + button + "\"" + extra + "}";
             const std::string req = std::string("POST /api/webhook/") + ha.webhook + " HTTP/1.1\r\nHost: homeassistant\r\n"
                                     "Content-Type: application/json\r\nConnection: close\r\nContent-Length: " +
                                     std::to_string(body.size()) + "\r\n\r\n" + body;
@@ -63,6 +81,62 @@ inline void notify_ha(const std::string& name, const std::string& button) {
             }
         }
         close(s);
+    }).detach();
+}
+
+/// Schaltbefehle fuer das Display aus Home Assistant:
+/// GET http://RADIO:8929/display?key=WEBHOOK-ID&state=on|off[&level=1..100]  oder  &timeout=0|1|5|15|60
+struct DisplayCommand {
+    std::atomic<int> state{0};  // 0 = nichts, 1 = an, 2 = aus
+    std::atomic<int> level{0};  // Prozent, 0 = wie im Menue eingestellt
+    std::atomic<int> timeout{-1};  // "Display aus" in Minuten, -1 = kein Befehl
+};
+inline DisplayCommand display_command;
+
+inline void serve_display() {
+    if (ha.webhook.empty()) return;
+    std::thread([] {
+        const int s = socket(AF_INET, SOCK_STREAM, 0);
+        if (s < 0) return;
+        const int yes = 1;
+        setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+        sockaddr_in a{};
+        a.sin_family = AF_INET;
+        a.sin_port = htons(8929);
+        if (bind(s, reinterpret_cast<sockaddr*>(&a), sizeof(a)) != 0 || listen(s, 4) != 0) {
+            perror("display port");
+            close(s);
+            return;
+        }
+        const std::string wanted = "GET /display?key=" + ha.webhook + "&";
+        for (;;) {
+            const int c = accept(s, nullptr, nullptr);
+            if (c < 0) {
+                sleep(1);
+                continue;
+            }
+            const timeval tv{2, 0};
+            setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+            char buf[512] = "";
+            const bool got = recv(c, buf, sizeof(buf) - 1, 0) > 0;
+            const std::string line(buf, strcspn(buf, "\r\n"));
+            const char* answer = "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            const std::string query = got && line.compare(0, wanted.size(), wanted) == 0 ? line.substr(wanted.size()) : "";
+            if (query.compare(0, 8, "timeout=") == 0) {
+                const int m = atoi(query.c_str() + 8);
+                if (m == 0 || m == 1 || m == 5 || m == 15 || m == 60) display_command.timeout = m;
+                answer = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            } else if (query.compare(0, 6, "state=") == 0) {
+                const bool on = query.compare(6, 2, "on") == 0;
+                const size_t l = line.find("&level=");
+                const int level = on && l != std::string::npos ? atoi(line.c_str() + l + 7) : 0;
+                display_command.level = level < 0 ? 0 : level > 100 ? 100 : level;
+                display_command.state = on ? 1 : 2;
+                answer = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            }
+            send(c, answer, strlen(answer), MSG_NOSIGNAL);
+            close(c);
+        }
     }).detach();
 }
 

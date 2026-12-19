@@ -209,6 +209,7 @@ private:
 class Backlight {
 public:
     bool is_off() const { return now_ == 0; }
+    int percent() const { return now_ < 0 ? 0 : (now_ * 100 + 127) / 255; }
     void step(bool off, int fixed = 0) {
         if (off) {
             if (now_ != 0) set(now_ = 0);

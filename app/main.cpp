@@ -182,13 +182,18 @@ int main(int argc, char** argv) {
     }
     int saved_off = menu.off_minutes;
     int64_t last_active = now_ms();  // letzte Wiedergabe oder Bedienung
-    bool dark = false;               // Display per Zeitablauf aus
+    bool dark = false;               // Display per Zeitablauf oder Home Assistant aus
+    bool ha_off = false;             // von Home Assistant ausgeschaltet
+    int ha_level = 0;                // Helligkeit von Home Assistant, 0 = Menue
+    std::string reported;            // zuletzt gemeldeter Zustand
+    int64_t next_report = 0, next_repeat = 0;
     radio::Backlight light;
     int64_t next_light = 0;
 
     std::vector<uint16_t> base;
     radio::ha.load(url);
     radio::load_lang();
+    radio::serve_display();
     int64_t next_frame = 0, next_connect = now_ms() + 10000, next_clock = 0;
     while (running) {
         client.loop();
@@ -206,7 +211,7 @@ int main(int argc, char** argv) {
             last_active = now_ms();
             next_light = 0;  // sofort wieder hell
             const bool was_dark = dark;
-            dark = false;
+            dark = ha_off = false;
             if (was_dark && type == EV_KEY && code == KEY_POWER) return;  // nur aufwecken, nicht stumm
             if (type == EV_REL) {
                 if (code == REL_WHEEL && menu.active()) {
@@ -350,10 +355,48 @@ int main(int argc, char** argv) {
 
         const int64_t t = now_ms();
         if (st.playing) last_active = t;
-        dark = menu.off_minutes > 0 && t - last_active >= menu.off_minutes * int64_t(60000);
-        if (t >= next_light || (st.playing && light.is_off() && !st.off)) {
+        const int timeout = radio::display_command.timeout.exchange(-1);
+        if (timeout >= 0) {  // wie im Menue gewaehlt; die Zeit beginnt neu
+            menu.off_minutes = timeout;
+            last_active = t;
+            st.dirty = true;
+            next_report = 0;
+            reported.clear();
+        }
+        const int command = radio::display_command.state.exchange(0);
+        if (command) {
+            ha_off = command == 2;
+            if (!ha_off) {
+                ha_level = radio::display_command.level;
+                last_active = t;
+                if (st.off) {  // per Power-Taste aus und stumm
+                    st.off = false;
+                    player.update_muted(false);
+                }
+                st.dirty = true;
+            }
+            next_light = next_report = 0;
+            reported.clear();  // Antwort an Home Assistant in jedem Fall
+        }
+        dark = ha_off || (menu.off_minutes > 0 && t - last_active >= menu.off_minutes * int64_t(60000));
+        if (t >= next_light || (st.playing && light.is_off() && !st.off && !dark)) {
             next_light = t + 200;
-            light.step(st.off || dark, menu.brightness);
+            light.step(st.off || dark, ha_level ? ha_level : menu.brightness);
+        }
+        // Zustand und Adresse an Home Assistant melden: bei Aenderung und alle 5 Minuten
+        if (t >= next_report && !radio::ha.host.empty()) {
+            next_report = t + 2000;
+            const std::string ip = radio::own_ip();
+            const bool on = !(st.off || dark);
+            const std::string now_state = ip + (on ? " on " : " off ") + std::to_string(ha_level) + " " + std::to_string(menu.off_minutes);
+            if (!ip.empty() && (now_state != reported || t >= next_repeat)) {
+                reported = now_state;
+                next_repeat = t + 300000;
+                const int level = ha_level ? ha_level : menu.brightness ? menu.brightness : light.percent();
+                radio::notify_ha(name, "status", ",\"ip\":\"" + ip + "\",\"display\":\"" + (on ? "on" : "off") +
+                                                     "\",\"level\":" + std::to_string(level) +
+                                                     ",\"timeout\":" + std::to_string(menu.off_minutes));
+            }
         }
         if (st.cover.take(st.cover_img)) st.dirty = true;
         if (t >= next_battery) {

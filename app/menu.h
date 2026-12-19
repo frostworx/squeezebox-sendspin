@@ -310,7 +310,7 @@ public:
             }
             case Page::Info:
                 title = tr(T::INFO);
-                info = {"Name: " + name, "Sendspin-Radio 0.5",
+                info = {"Name: " + name, "Sendspin-Radio 0.6",
                         bat.percent < 0 ? std::string(tr(T::NO_BATTERY))
                                         : std::string(tr(T::BATTERY)) + " " + std::to_string(bat.percent) + " %" +
                                               (bat.charging ? std::string(", ") + tr(T::CHARGING)

@@ -117,6 +117,11 @@ Ein erneuter Aufruf aktualisiert die Installation.
 | Plus | Radio in die gewählte Gruppe aufnehmen / herausnehmen (Auswahl auf der Geräteseite in Home Assistant) |
 | Glocke | Meldung an Home Assistant |
 
+**Display-Schalter in Home Assistant:** Je Radio gibt es ein Licht „<Radio> Display“ (ein, aus, Helligkeit) und eine Auswahl „Display aus“ (nie, 1, 5, 15, 60 Minuten; wie im Menü).
+`tools/ha_display.py` erzeugt das HA-Paket, die Automation aus `tools/ha_radio.py` nimmt die Statusmeldungen
+an. Das Radio hört dafür auf Port 8929 (nur mit `-H`/`-w`, Befehle brauchen die Webhook-ID). Eine Taste am
+Radio weckt das Display auch dann, wenn HA es ausgeschaltet hat.
+
 **Sprachen:** Deutsch, Englisch, Französisch, Spanisch, Niederländisch.
 
 **Menü:** Netzwerk (WLAN-Name, IP-Adressen, Verbindung) · WLAN wählen · Helligkeit · Display aus (nie, 1, 5, 15, 60 Minuten ohne Wiedergabe; jede Taste weckt) · Sprache · Info ·
