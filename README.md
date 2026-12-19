@@ -10,7 +10,7 @@ display, buttons, wheels and a menu.
 ![Now playing](docs/screen-wiedergabe.png) ![Menu](docs/screen-menue.png)
 
 > Hobby project without any warranty, not affiliated with Logitech or the Sendspin project.
-> Tested on **two** devices (SqueezeOS 7.7.3, Linux 2.6.26). Use at your own risk.
+> Tested on **two** devices (**Squeezebox firmware 7.7.3 r16676**, Linux 2.6.26). Use at your own risk.
 >
 > **The on-screen menu is currently in German only.**
 
@@ -40,7 +40,8 @@ display, buttons, wheels and a menu.
 * Starts on power-up; if the program keeps crashing, the original interface comes back
 
 ## Requirements
-* Logitech **Squeezebox Radio** or **UE Smart Radio** (model X-R0001)
+* Logitech **Squeezebox Radio** or **UE Smart Radio** (model X-R0001) running **Squeezebox firmware 7.7.3**
+  (other 7.x versions are untested; the UE firmware 8.x does not work)
 * A Linux machine with `git`, `python3`, `python3-venv`, `ssh`, `md5sum`
   (Debian/Ubuntu: `sudo apt install git python3-venv openssh-client`)
 * About 1 GB of disk space and internet access for building

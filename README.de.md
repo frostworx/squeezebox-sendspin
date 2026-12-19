@@ -10,7 +10,7 @@ C++-Programm ersetzt, mit Anzeige, Tasten, Drehrädern und Menü.
 ![Wiedergabe](docs/screen-wiedergabe.png) ![Menü](docs/screen-menue.png)
 
 > Hobbyprojekt ohne Gewähr, nicht mit Logitech oder dem Sendspin-Projekt verbunden.
-> Getestet mit **zwei** Geräten (SqueezeOS 7.7.3, Linux 2.6.26). Benutzung auf eigenes Risiko.
+> Getestet mit **zwei** Geräten (**Squeezebox-Firmware 7.7.3 r16676**, Linux 2.6.26). Benutzung auf eigenes Risiko.
 
 ## Inhalt
 * [Funktionen](#funktionen)
@@ -38,7 +38,8 @@ C++-Programm ersetzt, mit Anzeige, Tasten, Drehrädern und Menü.
 * Startet nach dem Einschalten selbst; stürzt das Programm wiederholt ab, kommt die Originaloberfläche
 
 ## Voraussetzungen
-* Logitech **Squeezebox Radio** oder **UE Smart Radio** (Modell X-R0001)
+* Logitech **Squeezebox Radio** oder **UE Smart Radio** (Modell X-R0001) mit **Squeezebox-Firmware 7.7.3**
+  (andere 7.x-Stände sind ungetestet; die UE-Firmware 8.x geht nicht)
 * Linux-Rechner mit `git`, `python3`, `python3-venv`, `ssh`, `md5sum`
   (Debian/Ubuntu: `sudo apt install git python3-venv openssh-client`)
 * Etwa 1 GB Platz und Internetzugang zum Bauen
