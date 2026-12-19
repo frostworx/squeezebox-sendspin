@@ -113,10 +113,10 @@ int main(int argc, char** argv) {
     client.set_unpaired_access_enabled(true);
 
     PlayerRoleConfig pc;
-    pc.audio_formats = {{SendspinCodecFormat::PCM, 2, 44100, 16},
-                        {SendspinCodecFormat::PCM, 2, 48000, 16},
-                        {SendspinCodecFormat::FLAC, 2, 44100, 16},
-                        {SendspinCodecFormat::FLAC, 2, 48000, 16}};
+    pc.audio_formats = {{SendspinCodecFormat::FLAC, 2, 44100, 16},
+                        {SendspinCodecFormat::FLAC, 2, 48000, 16},
+                        {SendspinCodecFormat::PCM, 2, 44100, 16},
+                        {SendspinCodecFormat::PCM, 2, 48000, 16}};
     pc.audio_buffer_capacity = 600000;
     auto& player = client.add_player(std::move(pc));
     player.set_output_delay_adjustable(true);

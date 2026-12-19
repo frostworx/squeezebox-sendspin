@@ -1,5 +1,7 @@
 #!/bin/sh
 # Mischer-Stand, wie ihn die Originaloberflaeche eingestellt hatte
+# Verstaerker erst zuschalten, wenn alles geschaltet ist (sonst knackt es)
+amixer -q cset numid=75 on      # Test PA Mute
 amixer -q cset numid=40 0
 amixer -q cset numid=39 0
 amixer -q cset numid=1 127,127
@@ -75,5 +77,6 @@ amixer -q cset numid=51 off
 amixer -q cset numid=52 off
 amixer -q cset numid=49 off
 amixer -q cset numid=50 off
+amixer -q cset numid=74 on      # Test PA Shutdown, wie im Originalzustand
+sleep 1
 amixer -q cset numid=75 off
-amixer -q cset numid=74 on
