@@ -1,7 +1,7 @@
 #!/bin/sh
 # Laedt das neueste fertige Release und installiert es auf einem Radio (ohne selbst zu bauen).
 #
-#   ./get.sh -m IP-MUSIC-ASSISTANT [-n Name] [-t Titel] [-H IP-HOME-ASSISTANT -w WEBHOOK-ID] IP-RADIO
+#   ./get.sh -m IP-MUSIC-ASSISTANT [-n Name] [-t Titel] [-l de|en|fr|es|nl] [-H IP-HOME-ASSISTANT -w WEBHOOK-ID] IP-RADIO
 #   ./get.sh -u IP-RADIO
 set -eu
 URL=https://github.com/olafkenfenheuer/squeezebox-sendspin/releases/latest/download

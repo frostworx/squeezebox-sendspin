@@ -80,6 +80,7 @@ ARMv5, etwa 1,5 MB). Am System wird nichts installiert.
 |---|---|---|
 | `-m` | IP von Music Assistant (Pflicht) | |
 | `-n` | Name des Players in Music Assistant | `Radio` |
+| `-l` | Sprache im Display: `de`, `en`, `fr`, `es`, `nl` (auch im Menü umstellbar) | `en` |
 | `-t` | Überschrift oben links im Display | `Sendspin` |
 | `-H`, `-w` | IP von Home Assistant und Webhook-ID (nur für Presets und Plus-Taste; Webhook-ID frei wählen) | |
 | `-u` | alles wieder entfernen | |
@@ -116,7 +117,9 @@ Ein erneuter Aufruf aktualisiert die Installation.
 | Plus | Radio in die gewählte Gruppe aufnehmen / herausnehmen (Auswahl auf der Geräteseite in Home Assistant) |
 | Glocke | Meldung an Home Assistant |
 
-**Menü:** Netzwerk (WLAN-Name, IP-Adressen, Verbindung) · WLAN wählen · Helligkeit · Info ·
+**Sprachen:** Deutsch, Englisch, Französisch, Spanisch, Niederländisch.
+
+**Menü:** Netzwerk (WLAN-Name, IP-Adressen, Verbindung) · WLAN wählen · Helligkeit · Sprache · Info ·
 Neustart · Originaloberfläche (bis zum nächsten Neustart).
 
 **Symbole oben rechts:** Netzwerkstecker = Kabel, Balken = WLAN-Signal; Akku mit Ladestand

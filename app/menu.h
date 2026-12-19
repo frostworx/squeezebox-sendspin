@@ -1,6 +1,7 @@
 // Menue (Haus-Taste): Netzwerk, WLAN wählen, Helligkeit, Info, Neustart, Originaloberflaeche.
 // Grosses Rad = waehlen, druecken = bestaetigen, Pfeil links = zurueck.
 #pragma once
+#include "i18n.h"
 #include "ui.h"
 
 #include <arpa/inet.h>
@@ -184,11 +185,18 @@ public:
                     go(Page::Networks);
                     nets_.clear();
                     wait_until_ = now + 4000;
-                    status_ = "Suche Netze ...";
+                    status_ = tr(T::SEARCHING);
                 } else if (sel_ == 2) go(Page::Bright);
-                else if (sel_ == 3) go(Page::Info);
-                else if (sel_ == 4) go(Page::Reboot);
+                else if (sel_ == 3) {
+                    go(Page::Language);
+                    sel_ = lang;
+                } else if (sel_ == 4) go(Page::Info);
+                else if (sel_ == 5) go(Page::Reboot);
                 else go(Page::Original);
+                break;
+            case Page::Language:
+                set_lang(sel_);
+                go(Page::Main);
                 break;
             case Page::Bright:
                 brightness = sel_ * 25;
@@ -248,7 +256,7 @@ public:
                 const std::string s = line.substr(pos);
                 if (!s.empty() && std::find(nets_.begin(), nets_.end(), s) == nets_.end()) nets_.push_back(s);
             }
-            status_ = nets_.empty() ? "Keine Netze gefunden" : "";
+            status_ = nets_.empty() ? tr(T::NO_NETWORKS) : "";
             return true;
         }
         if (page_ == Page::Connecting) {
@@ -259,7 +267,7 @@ public:
             wpa({"enable_network", "all"});  // die anderen Netze bleiben nutzbar
             if (ok) wpa({"save_config"});
             else wpa({"reassociate"});
-            status_ = ok ? "Verbunden mit " + ssid_ : "Verbindung fehlgeschlagen";
+            status_ = ok ? std::string(tr(T::CONNECTED_TO)) + " " + ssid_ : std::string(tr(T::FAILED));
             return true;
         }
         return false;
@@ -269,37 +277,41 @@ public:
         sc.fill(0, 0, W, H, BG);
         draw_battery(sc, bat, 288, 8);
         draw_link(sc, link, 218, 7);
-        std::string title = "Einstellungen";
+        std::string title = tr(T::SETTINGS);
         std::vector<std::string> rows, info;
         switch (page_) {
-            case Page::Main: rows = {"Netzwerk", "WLAN wählen", "Helligkeit", "Info", "Neustart",
-                                     "Originaloberfläche"}; break;
-            case Page::Bright: title = "Helligkeit"; rows = {"Automatisch", "25 %", "50 %", "75 %", "100 %"}; break;
-            case Page::Reboot: title = "Neu starten?"; rows = {"Nein", "Ja"}; break;
-            case Page::Original: title = "Original starten?"; rows = {"Nein", "Ja, bis zum nächsten Neustart"}; break;
+            case Page::Main: rows = {tr(T::NETWORK), tr(T::CHOOSE_WLAN), tr(T::BRIGHTNESS), tr(T::LANGUAGE),
+                                     tr(T::INFO), tr(T::REBOOT), tr(T::ORIGINAL)}; break;
+            case Page::Language: title = tr(T::LANGUAGE); rows.assign(LANG_NAME, LANG_NAME + LANGS); break;
+            case Page::Bright: title = tr(T::BRIGHTNESS); rows = {tr(T::AUTOMATIC), "25 %", "50 %", "75 %", "100 %"}; break;
+            case Page::Reboot: title = tr(T::REBOOT_Q); rows = {tr(T::NO), tr(T::YES)}; break;
+            case Page::Original: title = tr(T::ORIGINAL_Q); rows = {tr(T::NO), tr(T::YES_UNTIL_REBOOT)}; break;
             case Page::Network: {
-                title = "Netzwerk";
+                title = tr(T::NETWORK);
                 std::string ssid = "-";
                 const std::string st = wpa({"status"});
                 const size_t a = st.find("\nssid=");
                 if (a != std::string::npos) ssid = st.substr(a + 6, st.find('\n', a + 6) - a - 6);
-                info = {"WLAN: " + ssid, "WLAN-IP: " + ip_of("eth1"), "Kabel-IP: " + ip_of("eth0"),
-                        std::string("Music Assistant: ") + (server ? "verbunden" : "getrennt")};
+                info = {"WLAN: " + ssid, std::string(tr(T::WIFI_IP)) + ": " + ip_of("eth1"),
+                        std::string(tr(T::WIRED_IP)) + ": " + ip_of("eth0"),
+                        std::string("Music Assistant: ") + tr(server ? T::CONNECTED : T::DISCONNECTED)};
                 break;
             }
             case Page::Info:
-                title = "Info";
-                info = {"Name: " + name, "Sendspin-Radio 0.3",
-                        bat.percent < 0 ? std::string("Kein Akku")
-                                        : "Akku " + std::to_string(bat.percent) + " %" +
-                                              (bat.charging ? ", laedt" : bat.on_ac ? ", Netzteil" : "")};
+                title = tr(T::INFO);
+                info = {"Name: " + name, "Sendspin-Radio 0.4",
+                        bat.percent < 0 ? std::string(tr(T::NO_BATTERY))
+                                        : std::string(tr(T::BATTERY)) + " " + std::to_string(bat.percent) + " %" +
+                                              (bat.charging ? std::string(", ") + tr(T::CHARGING)
+                                               : bat.on_ac  ? std::string(", ") + tr(T::MAINS)
+                                                            : std::string())};
                 break;
-            case Page::Networks: title = "WLAN wählen"; rows = nets_;
+            case Page::Networks: title = tr(T::CHOOSE_WLAN); rows = nets_;
                 if (!status_.empty()) info = {status_};
                 break;
             case Page::Password: title = ssid_; break;
             case Page::Connecting: title = "WLAN";
-                info = {wait_until_ ? "Verbinde mit " + ssid_ + " ..." : status_};
+                info = {wait_until_ ? std::string(tr(T::CONNECTING_TO)) + " " + ssid_ + " ..." : status_};
                 break;
             default: break;
         }
@@ -313,20 +325,20 @@ public:
         }
         if (page_ == Page::Password) {
             const int n = int(chars().size());
-            sc.text("Passwort (mind. 8 Zeichen):", 10, 44, W - 20, 1, 17, false, GREY);
+            sc.text(tr(T::PASSWORD_HINT), 10, 44, W - 20, 1, 17, false, GREY);
             sc.text(pass_ + "_", 10, 70, W - 20, 2, 22, false, WHITE);
-            const std::string pick = sel_ < n ? (chars()[sel_] == ' ' ? std::string("Leerzeichen")
+            const std::string pick = sel_ < n ? (chars()[sel_] == ' ' ? std::string(tr(T::SPACE))
                                                                        : std::string(1, chars()[sel_]))
-                                     : sel_ == n ? "Verbinden" : "Löschen";
+                                     : std::string(tr(sel_ == n ? T::CONNECT : T::DELETE));
             sc.fill(60, 136, 200, 62, DARK);
             sc.text(pick, 60, sel_ < n && chars()[sel_] != ' ' ? 140 : 154, 200, 1,
                     sel_ < n && chars()[sel_] != ' ' ? 48 : 26, true, WHITE, true);
-            sc.text("Rad: Zeichen  -  Pfeil: löschen", 0, 214, W, 1, 15, false, GREY, true);
+            sc.text(tr(T::WHEEL_HINT), 0, 214, W, 1, 15, false, GREY, true);
         }
     }
 
 private:
-    enum class Page { Off, Main, Network, Networks, Password, Connecting, Bright, Info, Reboot, Original };
+    enum class Page { Off, Main, Network, Networks, Password, Connecting, Bright, Info, Reboot, Original, Language };
 
     static const std::string& chars() {
         static const std::string c =
@@ -341,7 +353,8 @@ private:
     }
     int count() const {
         switch (page_) {
-            case Page::Main: return 6;
+            case Page::Main: return 7;
+            case Page::Language: return LANGS;
             case Page::Bright: return 5;
             case Page::Reboot: case Page::Original: return 2;
             case Page::Networks: return int(nets_.size());

@@ -180,6 +180,7 @@ int main(int argc, char** argv) {
 
     std::vector<uint16_t> base;
     radio::ha.load(url);
+    radio::load_lang();
     int64_t next_frame = 0, next_connect = now_ms() + 10000, next_clock = 0;
     while (running) {
         client.loop();
@@ -210,7 +211,7 @@ int main(int argc, char** argv) {
                 }
                 if (code == REL_WHEEL) {  // grosses Rad: Preset waehlen (rechts = negativ)
                     st.preset = (st.preset - 1 + (value < 0 ? 1 : 5)) % 6 + 1;
-                    st.key_text = "Preset " + std::to_string(st.preset) + " - druecken";
+                    st.key_text = "Preset " + std::to_string(st.preset) + " - " + radio::tr(radio::T::PRESS);
                     st.key_until = preset_until = now_ms() + 4000;
                     st.dirty = true;
                     next_frame = 0;
@@ -292,7 +293,7 @@ int main(int argc, char** argv) {
                     case KEY_PREVIOUSSONG: send(SendspinControllerCommand::PREVIOUS); break;
                     case KEY_MUTE:
                         player.update_muted(!player.get_muted());
-                        show(player.get_muted() ? "Stumm" : "Ton an");
+                        show(radio::tr(player.get_muted() ? radio::T::MUTED_TOAST : radio::T::SOUND_ON));
                         break;
                     case KEY_POWER:  // Display aus und stumm, nochmal drueken weckt auf
                         st.off = !st.off;
@@ -303,9 +304,9 @@ int main(int argc, char** argv) {
                         st.key_until = st.volume_until = 0;
                         st.dirty = true;
                         break;
-                    case KEY_SLEEP: radio::notify_ha(name, "glocke"); show("Glocke"); break;
+                    case KEY_SLEEP: radio::notify_ha(name, "glocke"); show(radio::tr(radio::T::BELL)); break;
                     case KEY_KPPLUS: radio::notify_ha(name, "plus"); break;  // Gruppe rein/raus
-                    default: show("Taste " + std::to_string(dev) + "/" + std::to_string(code));
+                    default: show(std::string(radio::tr(radio::T::KEY)) + " " + std::to_string(dev) + "/" + std::to_string(code));
                 }
             }
         });
@@ -411,16 +412,18 @@ int main(int argc, char** argv) {
                 }
                 if (player.get_muted()) {  // bleibt stehen, solange stumm geschaltet ist
                     screen.fill(92, 5, 62, 22, radio::rgb(200, 40, 35));
-                    screen.text("stumm", 92, 7, 62, 1, 17, true, radio::WHITE, true);
+                    screen.text(radio::tr(radio::T::MUTE_BADGE), 92, 7, 62, 1, 17, true, radio::WHITE, true);
                 }
                 if (st.key_until) screen.text(st.key_text, 0, 204, radio::W, 1, 20, true, radio::ACCENT, true);
                 if (opt_until) {  // Overlay: Zufall und Wiederholen
                     const auto& cs = control.get_controller_state();
+                    using radio::T;
                     const std::string rows[2] = {
-                        std::string("Zufall: ") + (cs.shuffle ? "an" : "aus"),
-                        std::string("Wiederholen: ") + (cs.repeat == SendspinRepeatMode::OFF   ? "aus"
-                                                        : cs.repeat == SendspinRepeatMode::ALL ? "alle"
-                                                                                               : "Titel")};
+                        std::string(radio::tr(T::SHUFFLE)) + ": " + radio::tr(cs.shuffle ? T::ON : T::OFF),
+                        std::string(radio::tr(T::REPEAT)) + ": " +
+                            radio::tr(cs.repeat == SendspinRepeatMode::OFF   ? T::OFF
+                                      : cs.repeat == SendspinRepeatMode::ALL ? T::ALL
+                                                                             : T::TRACK)};
                     screen.fill(28, 62, 264, 112, radio::ACCENT);
                     screen.fill(30, 64, 260, 108, radio::BG);
                     for (int i = 0; i < 2; i++) {

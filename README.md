@@ -12,7 +12,7 @@ display, buttons, wheels and a menu.
 > Hobby project without any warranty, not affiliated with Logitech or the Sendspin project.
 > Tested on **two** devices (**Squeezebox firmware 7.7.3 r16676**, Linux 2.6.26). Use at your own risk.
 >
-> **The on-screen menu is currently in German only.**
+> Display languages: English, German, French, Spanish, Dutch (installer messages are in German).
 
 ## Contents
 * [Features](#features)
@@ -82,6 +82,7 @@ ARMv5, about 1.5 MB). Nothing is installed system-wide.
 |---|---|---|
 | `-m` | IP of Music Assistant (required) | |
 | `-n` | player name in Music Assistant | `Radio` |
+| `-l` | display language: `de`, `en`, `fr`, `es`, `nl` (also selectable in the menu) | `en` |
 | `-t` | heading in the top left corner of the display | `Sendspin` |
 | `-H`, `-w` | IP of Home Assistant and webhook ID (only for presets and the Plus button; choose any ID) | |
 | `-u` | remove everything again | |
@@ -119,14 +120,13 @@ Running it again updates the installation.
 | Plus | add the radio to / remove it from the selected group (chosen on its device page in Home Assistant) |
 | Bell | reported to Home Assistant |
 
-**Menu:** *Netzwerk* (network: Wi-Fi name, IP addresses, connection) · *WLAN wählen* (choose Wi-Fi) ·
-*Helligkeit* (brightness) · *Info* · *Neustart* (reboot) · *Originaloberfläche* (original interface,
-until the next reboot).
+**Menu:** Network (Wi-Fi name, IP addresses, connection) · Choose Wi-Fi · Brightness · Language ·
+Info · Restart · Original interface (until the next reboot).
 
 **Icons top right:** network plug = cable, bars = Wi-Fi signal; battery with charge level
 (coloured = charging, red = almost empty). Without a battery nothing is shown.
 
-**Now-playing screen:** a red *stumm* (mute) badge stays while muted. Bottom right are the icons for
+**Now-playing screen:** a red *muted* badge stays while muted. Bottom right are the icons for
 shuffle and repeat (with a small 1 for repeat one).
 
 **Shuffle / repeat:** press the large wheel, turn to select, press to toggle (off → all → one). Arrow
@@ -163,7 +163,7 @@ Home Assistant accordingly.
 ## Uninstall and recovery
 * **Remove cleanly:** `./install.sh -u RADIO-IP`
 * **Only disable autostart:** `touch /etc/sendspin-aus` on the radio, then `reboot`
-* **Original interface once:** menu → *Originaloberfläche*
+* **Original interface once:** menu → *Original interface*
 * **Nothing works any more:** hold **ADD (plus)** while switching on. The factory reset removes all
   changes, including the SSH and Wi-Fi settings.
 
@@ -178,7 +178,7 @@ Home Assistant accordingly.
   `ssh-keygen -R IP`
 * **Player does not show up:** check the Music Assistant IP (`/etc/sendspin-url`), port 8927
 * **Dropouts:** use a network cable if possible
-* **No sound:** does the display say *stumm*? Press the volume wheel.
+* **No sound:** does the display say *muted*? Press the volume wheel.
 
 ## Internals
 Hardware: i.MX25 (ARM926, 400 MHz, no FPU), 64 MB RAM, 128 MB flash, 320×240 display. The program
