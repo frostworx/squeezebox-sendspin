@@ -102,7 +102,7 @@ Running it again updates the installation.
 | Large wheel | in the menu: select, press = confirm; otherwise choose a preset and start it |
 | Arrow left | back; deletes a character during password entry |
 | Preset 1-6 | via Home Assistant |
-| Plus | add the radio to / remove it from the group (Home Assistant, `GROUP=...` for `ha_radio.py`) |
+| Plus | add the radio to / remove it from the selected group (chosen on its device page in Home Assistant) |
 | Bell | reported to Home Assistant |
 
 **Menu:** *Netzwerk* (network: Wi-Fi name, IP addresses, connection) · *WLAN wählen* (choose Wi-Fi) ·

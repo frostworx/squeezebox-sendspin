@@ -99,7 +99,8 @@ Ein erneuter Aufruf aktualisiert die Installation.
 | Großes Rad | im Menü wählen, drücken = bestätigen; sonst Preset wählen und starten |
 | Pfeil links | zurück; bei der Passworteingabe Zeichen löschen |
 | Preset 1–6 | über Home Assistant |
-| Glocke, Plus | werden an Home Assistant gemeldet |
+| Plus | Radio in die gewählte Gruppe aufnehmen / herausnehmen (Auswahl auf der Geräteseite in Home Assistant) |
+| Glocke | Meldung an Home Assistant |
 
 **Menü:** Netzwerk (WLAN-Name, IP-Adressen, Verbindung) · WLAN wählen · Helligkeit · Info ·
 Neustart · Originaloberfläche (bis zum nächsten Neustart).
