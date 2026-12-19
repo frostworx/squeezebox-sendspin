@@ -75,7 +75,7 @@ public:
     void set_muted(bool m) { muted_ = m; }
 
 private:
-    static constexpr unsigned PERIOD = 256, PERIODS = 16;
+    static constexpr unsigned PERIOD = 256, PERIODS = 48;  // 256 ms: ueberbrueckt Aussetzer des langsamen Prozessors
 
     void close_dev() {
         if (fd_ >= 0) close(fd_);

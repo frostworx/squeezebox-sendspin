@@ -14,6 +14,7 @@
 
 #include <csignal>
 #include <cstdlib>
+#include <sys/resource.h>
 #include <cstring>
 #include <getopt.h>
 
@@ -84,6 +85,7 @@ static int64_t now_ms() {
 }
 
 int main(int argc, char** argv) {
+    setpriority(PRIO_PROCESS, 0, -10);  // Vorrang vor allem anderen (vererbt sich auf die Threads)
     std::signal(SIGINT, stop_handler);
     std::signal(SIGTERM, stop_handler);
     std::string url;
