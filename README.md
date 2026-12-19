@@ -111,6 +111,10 @@ until the next reboot).
 **Icons top right:** network plug = cable, bars = Wi-Fi signal; battery with charge level
 (coloured = charging, red = almost empty). Without a battery nothing is shown.
 
+**Cable and Wi-Fi:** when the cable is pulled, the player switches to Wi-Fi after a few seconds. If it
+is plugged in again while running, the player stays on Wi-Fi without interruption until the connection
+is set up anew (for example at the next power-on).
+
 ## Music Assistant
 The radio appears under its name as a Sendspin player and can be added to sync groups. The
 connection is encrypted but not paired (*unpaired access*). If you hear an offset between rooms,

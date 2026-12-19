@@ -107,6 +107,10 @@ Neustart · Originaloberfläche (bis zum nächsten Neustart).
 **Symbole oben rechts:** Netzwerkstecker = Kabel, Balken = WLAN-Signal; Akku mit Ladestand
 (farbig = lädt, rot = fast leer). Ohne Akku wird nichts angezeigt.
 
+**Kabel und WLAN:** Beim Ziehen des Kabels wechselt der Player nach wenigen Sekunden auf WLAN. Wird es
+im Betrieb wieder eingesteckt, bleibt er ohne Unterbrechung auf WLAN, bis die Verbindung neu aufgebaut
+wird (z. B. beim nächsten Einschalten).
+
 ## Music Assistant
 Das Radio erscheint unter seinem Namen als Sendspin-Player und kann in Sync-Gruppen aufgenommen
 werden. Die Verbindung ist verschlüsselt, aber ohne Kopplung (*unpaired access*). Hört man im Raum
