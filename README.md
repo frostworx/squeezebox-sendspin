@@ -7,7 +7,7 @@ sync** with other Sendspin speakers in [Music Assistant](https://www.music-assis
 system on the device stays; only the Logitech user interface is replaced by a small C++ program with
 display, buttons, wheels and a menu.
 
-![Now playing](docs/screen-wiedergabe.png) ![Menu](docs/screen-menue.png)
+![Now playing](docs/screen-wiedergabe.png) ![Menu](docs/screen-menu-v5.png)
 
 > Hobby project without any warranty, not affiliated with Logitech or the Sendspin project.
 > Tested on **two** devices (**Squeezebox firmware 7.7.3 r16676**, Linux 2.6.26). Use at your own risk.
