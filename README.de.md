@@ -15,6 +15,7 @@ C++-Programm ersetzt, mit Anzeige, Tasten, Drehrädern und Menü.
 ## Inhalt
 * [Funktionen](#funktionen)
 * [Voraussetzungen](#voraussetzungen)
+* [Schnellstart mit fertigem Release](#schnellstart-mit-fertigem-release)
 * [1. Radio vorbereiten](#1-radio-vorbereiten)
 * [2. Programm bauen](#2-programm-bauen)
 * [3. Installieren](#3-installieren)
@@ -44,6 +45,15 @@ C++-Programm ersetzt, mit Anzeige, Tasten, Drehrädern und Menü.
 * Music Assistant mit aktiviertem Sendspin-Anbieter
 * Optional Home Assistant für die Presets
 
+## Schnellstart mit fertigem Release
+Ohne selbst zu bauen. Radio wie unter [1.](#1-radio-vorbereiten) vorbereiten, dann auf einem Linux-Rechner:
+
+    curl -fsSLO https://github.com/olafkenfenheuer/squeezebox-sendspin/releases/latest/download/get.sh
+    sh get.sh -m IP-VON-MUSIC-ASSISTANT IP-DES-RADIOS
+
+`get.sh` lädt das neueste Release, prüft die Prüfsumme und ruft `install.sh` auf; alle
+[Optionen](#3-installieren) gelten auch hier.
+
 ## 1. Radio vorbereiten
 1. **Squeezebox-Firmware:** Ein *UE Smart Radio* muss zuerst zurück auf die Squeezebox-Firmware,
    siehe [Anleitung von Lyrion](https://lyrion.org/getting-started/migrate-from-uesr/).
@@ -52,16 +62,15 @@ C++-Programm ersetzt, mit Anzeige, Tasten, Drehrädern und Menü.
 4. Das Standardpasswort ist `1234`. Ändern lässt es sich mit `passwd` auf dem Radio.
 
 ## 2. Programm bauen
+Nur nötig, wenn man nicht das fertige Release nimmt.
+
     git clone https://github.com/olafkenfenheuer/squeezebox-sendspin
     cd squeezebox-sendspin
-    cp app/config.example.h app/config.h
-    nano app/config.h      # IP von Home Assistant und eine eigene Webhook-ID
     ./setup.sh
 
 `setup.sh` lädt sendspin-cpp und stb in festen Versionen, installiert [Zig](https://ziglang.org/) als
 Cross-Compiler in eine lokale Python-Umgebung (`.venv`) und baut `build/sendspin-radio` (statisch,
-ARMv5, etwa 1,5 MB). Am System wird nichts installiert. Wer Home Assistant nicht nutzt, kann
-`config.h` unverändert lassen.
+ARMv5, etwa 1,5 MB). Am System wird nichts installiert.
 
 ## 3. Installieren
     ./install.sh -m IP-VON-MUSIC-ASSISTANT IP-DES-RADIOS
@@ -71,6 +80,7 @@ ARMv5, etwa 1,5 MB). Am System wird nichts installiert. Wer Home Assistant nicht
 | `-m` | IP von Music Assistant (Pflicht) | |
 | `-n` | Name des Players in Music Assistant | `Radio` |
 | `-t` | Überschrift oben links im Display | `Sendspin` |
+| `-H`, `-w` | IP von Home Assistant und Webhook-ID (nur für Presets und Plus-Taste; Webhook-ID frei wählen) | |
 | `-u` | alles wieder entfernen | |
 
 Beispiel für ein zweites Gerät:
@@ -86,6 +96,7 @@ die Dateien mit Prüfsummenkontrolle und startet das Radio neu. Es legt nur neue
 | `/etc/init.d/rcS.local` | Autostart anstelle der Originaloberfläche |
 | `/etc/init.d/sendspin-radio.sh` | Startskript (Netzwerk, Mischer, Neustart bei Absturz) |
 | `/etc/sendspin-url`, `-name`, `-titel` | Einstellungen |
+| `/etc/sendspin-ha` | Home Assistant (nur mit `-H`/`-w`) |
 | `/etc/sendspin-mixer.sh` | Audio-Mischer wie in der Originaloberfläche |
 
 Ein erneuter Aufruf aktualisiert die Installation.
@@ -134,7 +145,7 @@ genau diesem Radio. Belegt werden die Presets über Auswahlfelder auf der Gerät
 1. Auf dem Linux-Rechner die Sender und Playlisten holen und auf Home Assistant kopieren:
    `MA_HOST=... MA_TOKEN=... python3 tools/ma_library.py`, `lib.json` nach `/tmp/lib.json`.
 2. Auf Home Assistant (z. B. im SSH-Add-on, Python-Paket `websockets`), **je Radio einmal**:
-   `WEBHOOK_ID=deine-id RADIO="Radio Küche" python3 tools/ha_radio.py`
+   `WEBHOOK_ID=dieselbe-id-wie-bei--w RADIO="Radio Küche" python3 tools/ha_radio.py`
    Mit `COPY_FROM="anderes Radio"` werden dessen Presets als Startwerte übernommen.
 
 Auf der Geräteseite gibt es außerdem **„Gruppe (Plus-Taste)“**: Die Plus-Taste nimmt das Radio in diese

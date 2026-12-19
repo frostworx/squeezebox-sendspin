@@ -179,6 +179,7 @@ int main(int argc, char** argv) {
     int64_t next_light = 0;
 
     std::vector<uint16_t> base;
+    radio::ha.load(url);
     int64_t next_frame = 0, next_connect = now_ms() + 10000, next_clock = 0;
     while (running) {
         client.loop();

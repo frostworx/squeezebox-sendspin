@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(squeezebox_sendspin C CXX)
+# keine Pfade des Baurechners im Programm
+add_compile_options(-ffile-prefix-map=${CMAKE_SOURCE_DIR}=.)
 set(SENDSPIN_ENABLE_OPUS OFF CACHE BOOL "" FORCE)
 add_subdirectory(sendspin-cpp)
 add_executable(sendspin-radio app/main.cpp sendspin-cpp/examples/common/file_persistence_provider.cpp)

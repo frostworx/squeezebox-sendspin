@@ -1,20 +1,22 @@
 #!/bin/sh
 # Installiert oder entfernt den Sendspin-Player auf einer Squeezebox Radio.
 #
-#   ./install.sh -m IP-MUSIC-ASSISTANT [-n Name] [-t Titel] IP-RADIO
+#   ./install.sh -m IP-MUSIC-ASSISTANT [-n Name] [-t Titel] [-H IP-HOME-ASSISTANT -w WEBHOOK-ID] IP-RADIO
 #   ./install.sh -u IP-RADIO            # entfernen, Originaloberflaeche wiederherstellen
 #
-# Voraussetzung: SSH auf dem Radio aktiv und build/sendspin-radio gebaut (./setup.sh).
+# Voraussetzung: SSH auf dem Radio aktiv und build/sendspin-radio vorhanden (Release oder ./setup.sh).
 set -eu
 cd "$(dirname "$0")"
 
 usage() { sed -n '3,6p' "$0" | cut -c3-; exit 1; }
-MA="" NAME="Radio" TITEL="Sendspin" REMOVE=0
-while getopts "m:n:t:uh" o; do
+MA="" NAME="Radio" TITEL="Sendspin" REMOVE=0 HA="" WEBHOOK=""
+while getopts "m:n:t:H:w:uh" o; do
     case $o in
         m) MA=$OPTARG ;;
         n) NAME=$OPTARG ;;
         t) TITEL=$OPTARG ;;
+        H) HA=$OPTARG ;;
+        w) WEBHOOK=$OPTARG ;;
         u) REMOVE=1 ;;
         *) usage ;;
     esac
@@ -61,6 +63,7 @@ if [ $REMOVE -eq 1 ]; then
 fi
 
 [ -n "$MA" ] || usage
+[ -z "$HA$WEBHOOK" ] || { [ -n "$HA" ] && [ -n "$WEBHOOK" ]; } || { echo "-H und -w gehoeren zusammen." >&2; exit 1; }
 [ -f build/sendspin-radio ] || { echo "build/sendspin-radio fehlt - zuerst ./setup.sh ausfuehren." >&2; exit 1; }
 
 echo "Kopiere Dateien ..."
@@ -73,6 +76,11 @@ printf '%s\n' "$TITEL" > "$TMP/titel"
 put "$TMP/url" /etc/sendspin-url 644
 put "$TMP/name" /etc/sendspin-name 644
 put "$TMP/titel" /etc/sendspin-titel 644
+# Ohne -H/-w bleibt eine vorhandene Einstellung erhalten
+if [ -n "$HA" ]; then
+    printf '%s 8123 %s\n' "$HA" "$WEBHOOK" > "$TMP/ha"
+    put "$TMP/ha" /etc/sendspin-ha 600
+fi
 # Zuletzt der Autostart, damit ein Abbruch vorher nichts veraendert
 put radio/rcS.local /etc/init.d/rcS.local 755
 

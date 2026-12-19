@@ -13,7 +13,6 @@ fetch sendspin-cpp https://github.com/Sendspin/sendspin-cpp aaf82f90133f5b03efd4
 fetch stb https://github.com/nothings/stb 21866938dc8288aec83f31bb02e655a0d3847cd7
 git -C sendspin-cpp apply --reverse --check ../patches/sendspin-cpp-linux-2.6.26.patch 2>/dev/null ||
     git -C sendspin-cpp apply ../patches/sendspin-cpp-linux-2.6.26.patch
-[ -f app/config.h ] || { cp app/config.example.h app/config.h; echo "app/config.h angelegt - bitte anpassen"; }
 
 [ -d .venv ] || python3 -m venv .venv
 .venv/bin/pip -q install ziglang==0.17.1 cmake ninja

@@ -9,3 +9,4 @@ webhook-id.txt
 lib.json
 mixer.txt
 *.log
+dist/
