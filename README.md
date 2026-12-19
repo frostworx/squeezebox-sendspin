@@ -120,7 +120,7 @@ Running it again updates the installation.
 | Plus | add the radio to / remove it from the selected group (chosen on its device page in Home Assistant) |
 | Bell | reported to Home Assistant |
 
-**Menu:** Network (Wi-Fi name, IP addresses, connection) · Choose Wi-Fi · Brightness · Language ·
+**Menu:** Network (Wi-Fi name, IP addresses, connection) · Choose Wi-Fi · Brightness · Screen off (never, 1, 5, 15, 60 minutes without playback; any key wakes it) · Language ·
 Info · Restart · Original interface (until the next reboot).
 
 **Icons top right:** network plug = cable, bars = Wi-Fi signal; battery with charge level

@@ -17,6 +17,8 @@ inline const char* const LANG_FILE = "/etc/sendspin-sprache";
     X(NETWORK, "Netzwerk", "Network", "Réseau", "Red", "Netwerk")                                                       \
     X(CHOOSE_WLAN, "WLAN wählen", "Choose Wi-Fi", "Choisir le Wi-Fi", "Elegir Wi-Fi", "Wifi kiezen")                    \
     X(BRIGHTNESS, "Helligkeit", "Brightness", "Luminosité", "Brillo", "Helderheid")                                     \
+    X(SCREEN_OFF, "Display aus", "Screen off", "Écran éteint", "Apagar pantalla", "Scherm uit")                          \
+    X(NEVER, "Nie", "Never", "Jamais", "Nunca", "Nooit")                                                                \
     X(LANGUAGE, "Sprache", "Language", "Langue", "Idioma", "Taal")                                                      \
     X(INFO, "Info", "Info", "Infos", "Información", "Info")                                                             \
     X(REBOOT, "Neustart", "Restart", "Redémarrer", "Reiniciar", "Herstarten")                                           \

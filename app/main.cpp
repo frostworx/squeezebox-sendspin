@@ -175,6 +175,14 @@ int main(int argc, char** argv) {
         fclose(f);
     }
     int saved_brightness = menu.brightness;
+    const std::string off_file = FilePersistenceProvider::default_path(".sendspin.timeout");
+    if (FILE* f = fopen(off_file.c_str(), "r")) {
+        if (fscanf(f, "%d", &menu.off_minutes) != 1) menu.off_minutes = 0;
+        fclose(f);
+    }
+    int saved_off = menu.off_minutes;
+    int64_t last_active = now_ms();  // letzte Wiedergabe oder Bedienung
+    bool dark = false;               // Display per Zeitablauf aus
     radio::Backlight light;
     int64_t next_light = 0;
 
@@ -195,6 +203,11 @@ int main(int argc, char** argv) {
 
         keys.poll([&](int dev, int type, int code, int value) {
             fprintf(stderr, "KEY dev=%d type=%d code=%d value=%d\n", dev, type, code, value);
+            last_active = now_ms();
+            next_light = 0;  // sofort wieder hell
+            const bool was_dark = dark;
+            dark = false;
+            if (was_dark && type == EV_KEY && code == KEY_POWER) return;  // nur aufwecken, nicht stumm
             if (type == EV_REL) {
                 if (code == REL_WHEEL && menu.active()) {
                     menu.turn(value < 0 ? 1 : -1);
@@ -336,9 +349,11 @@ int main(int argc, char** argv) {
         }
 
         const int64_t t = now_ms();
-        if (t >= next_light) {
+        if (st.playing) last_active = t;
+        dark = menu.off_minutes > 0 && t - last_active >= menu.off_minutes * int64_t(60000);
+        if (t >= next_light || (st.playing && light.is_off() && !st.off)) {
             next_light = t + 200;
-            light.step(st.off, menu.brightness);
+            light.step(st.off || dark, menu.brightness);
         }
         if (st.cover.take(st.cover_img)) st.dirty = true;
         if (t >= next_battery) {
@@ -359,6 +374,13 @@ int main(int argc, char** argv) {
             saved_brightness = menu.brightness;
             if (FILE* f = fopen(bright_file.c_str(), "w")) {
                 fprintf(f, "%d\n", saved_brightness);
+                fclose(f);
+            }
+        }
+        if (menu.off_minutes != saved_off) {
+            saved_off = menu.off_minutes;
+            if (FILE* f = fopen(off_file.c_str(), "w")) {
+                fprintf(f, "%d\n", saved_off);
                 fclose(f);
             }
         }

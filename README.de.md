@@ -119,7 +119,7 @@ Ein erneuter Aufruf aktualisiert die Installation.
 
 **Sprachen:** Deutsch, Englisch, Französisch, Spanisch, Niederländisch.
 
-**Menü:** Netzwerk (WLAN-Name, IP-Adressen, Verbindung) · WLAN wählen · Helligkeit · Sprache · Info ·
+**Menü:** Netzwerk (WLAN-Name, IP-Adressen, Verbindung) · WLAN wählen · Helligkeit · Display aus (nie, 1, 5, 15, 60 Minuten ohne Wiedergabe; jede Taste weckt) · Sprache · Info ·
 Neustart · Originaloberfläche (bis zum nächsten Neustart).
 
 **Symbole oben rechts:** Netzwerkstecker = Kabel, Balken = WLAN-Signal; Akku mit Ladestand

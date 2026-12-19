@@ -158,6 +158,8 @@ inline void draw_modes(Screen& sc, bool shuffle, bool repeat, bool one, int x, i
 class Menu {
 public:
     int brightness{0};  // 0 = automatisch, sonst Prozent
+    int off_minutes{0};  // Display aus nach so vielen Minuten ohne Wiedergabe, 0 = nie
+    static constexpr int OFF_MINUTES[5] = {0, 1, 5, 15, 60};
     bool active() const { return page_ != Page::Off; }
     void open() { go(Page::Main); }
     void close() { page_ = Page::Off; }
@@ -188,14 +190,22 @@ public:
                     status_ = tr(T::SEARCHING);
                 } else if (sel_ == 2) go(Page::Bright);
                 else if (sel_ == 3) {
+                    go(Page::ScreenOff);
+                    for (int i = 0; i < 5; i++)
+                        if (OFF_MINUTES[i] == off_minutes) sel_ = i;
+                } else if (sel_ == 4) {
                     go(Page::Language);
                     sel_ = lang;
-                } else if (sel_ == 4) go(Page::Info);
-                else if (sel_ == 5) go(Page::Reboot);
+                } else if (sel_ == 5) go(Page::Info);
+                else if (sel_ == 6) go(Page::Reboot);
                 else go(Page::Original);
                 break;
             case Page::Language:
                 set_lang(sel_);
+                go(Page::Main);
+                break;
+            case Page::ScreenOff:
+                off_minutes = OFF_MINUTES[sel_];
                 go(Page::Main);
                 break;
             case Page::Bright:
@@ -280,8 +290,9 @@ public:
         std::string title = tr(T::SETTINGS);
         std::vector<std::string> rows, info;
         switch (page_) {
-            case Page::Main: rows = {tr(T::NETWORK), tr(T::CHOOSE_WLAN), tr(T::BRIGHTNESS), tr(T::LANGUAGE),
+            case Page::Main: rows = {tr(T::NETWORK), tr(T::CHOOSE_WLAN), tr(T::BRIGHTNESS), tr(T::SCREEN_OFF), tr(T::LANGUAGE),
                                      tr(T::INFO), tr(T::REBOOT), tr(T::ORIGINAL)}; break;
+            case Page::ScreenOff: title = tr(T::SCREEN_OFF); rows = {tr(T::NEVER), "1 min", "5 min", "15 min", "60 min"}; break;
             case Page::Language: title = tr(T::LANGUAGE); rows.assign(LANG_NAME, LANG_NAME + LANGS); break;
             case Page::Bright: title = tr(T::BRIGHTNESS); rows = {tr(T::AUTOMATIC), "25 %", "50 %", "75 %", "100 %"}; break;
             case Page::Reboot: title = tr(T::REBOOT_Q); rows = {tr(T::NO), tr(T::YES)}; break;
@@ -299,7 +310,7 @@ public:
             }
             case Page::Info:
                 title = tr(T::INFO);
-                info = {"Name: " + name, "Sendspin-Radio 0.4",
+                info = {"Name: " + name, "Sendspin-Radio 0.5",
                         bat.percent < 0 ? std::string(tr(T::NO_BATTERY))
                                         : std::string(tr(T::BATTERY)) + " " + std::to_string(bat.percent) + " %" +
                                               (bat.charging ? std::string(", ") + tr(T::CHARGING)
@@ -338,7 +349,7 @@ public:
     }
 
 private:
-    enum class Page { Off, Main, Network, Networks, Password, Connecting, Bright, Info, Reboot, Original, Language };
+    enum class Page { Off, Main, Network, Networks, Password, Connecting, Bright, Info, Reboot, Original, Language, ScreenOff };
 
     static const std::string& chars() {
         static const std::string c =
@@ -353,7 +364,8 @@ private:
     }
     int count() const {
         switch (page_) {
-            case Page::Main: return 7;
+            case Page::Main: return 8;
+            case Page::ScreenOff: return 5;
             case Page::Language: return LANGS;
             case Page::Bright: return 5;
             case Page::Reboot: case Page::Original: return 2;

@@ -208,6 +208,7 @@ private:
 /// Helligkeit folgt dem Lichtsensor, in kleinen Schritten (alle 200 ms aufrufen).
 class Backlight {
 public:
+    bool is_off() const { return now_ == 0; }
     void step(bool off, int fixed = 0) {
         if (off) {
             if (now_ != 0) set(now_ = 0);
