@@ -1,172 +1,178 @@
-# Sendspin auf der Logitech Squeezebox Radio / UE Smart Radio
+# Sendspin on the Logitech Squeezebox Radio / UE Smart Radio
 
-Aus einer alten Squeezebox Radio wird ein [Sendspin](https://github.com/Sendspin)-Player, der in
-[Music Assistant](https://www.music-assistant.io/) **synchron** mit anderen Sendspin-Lautsprechern
-spielt. Das Linux auf dem Gerät bleibt, nur die Logitech-Oberfläche wird durch ein eigenes, kleines
-C++-Programm ersetzt, mit Anzeige, Tasten, Drehrädern und Menü.
+**English** · [Deutsch](README.de.md)
 
-![Menü](docs/menu.png)
+Turns an old Squeezebox Radio into a [Sendspin](https://github.com/Sendspin) player that plays **in
+sync** with other Sendspin speakers in [Music Assistant](https://www.music-assistant.io/). The Linux
+system on the device stays; only the Logitech user interface is replaced by a small C++ program with
+display, buttons, wheels and a menu.
 
-> Hobbyprojekt ohne Gewähr, nicht mit Logitech oder dem Sendspin-Projekt verbunden.
-> Getestet mit **einem** Gerät (SqueezeOS 7.7.3, Linux 2.6.26). Benutzung auf eigenes Risiko.
+![Menu](docs/menu.png)
 
-## Inhalt
-* [Funktionen](#funktionen)
-* [Voraussetzungen](#voraussetzungen)
-* [1. Radio vorbereiten](#1-radio-vorbereiten)
-* [2. Programm bauen](#2-programm-bauen)
-* [3. Installieren](#3-installieren)
-* [Bedienung](#bedienung)
+> Hobby project without any warranty, not affiliated with Logitech or the Sendspin project.
+> Tested on **one** device (SqueezeOS 7.7.3, Linux 2.6.26). Use at your own risk.
+>
+> **The on-screen menu is currently in German only.**
+
+## Contents
+* [Features](#features)
+* [Requirements](#requirements)
+* [1. Prepare the radio](#1-prepare-the-radio)
+* [2. Build](#2-build)
+* [3. Install](#3-install)
+* [Controls](#controls)
 * [Music Assistant](#music-assistant)
-* [Home Assistant: Presets](#home-assistant-presets)
-* [Entfernen und Notfälle](#entfernen-und-notfälle)
-* [Fehlersuche](#fehlersuche)
-* [Technik](#technik)
+* [Home Assistant: presets](#home-assistant-presets)
+* [Uninstall and recovery](#uninstall-and-recovery)
+* [Troubleshooting](#troubleshooting)
+* [Internals](#internals)
 
-## Funktionen
-* Wiedergabe in PCM oder FLAC, 44,1 und 48 kHz, synchron in Gruppen, über LAN oder WLAN
-* Lautstärke, Stummschaltung und Ausgabeverzögerung aus Music Assistant steuerbar
-* Display: Cover, Titel, Interpret, Album, Fortschritt, Uhr, Akkustand, Netz-Symbol
-* Helligkeit automatisch nach Lichtsensor oder fest
-* Menü: Netzwerkstatus, WLAN suchen und Passwort eingeben, Helligkeit, Neustart, Originaloberfläche
-* Presets 1–6 und weitere Tasten über Home Assistant frei belegbar
-* Startet nach dem Einschalten selbst; stürzt das Programm wiederholt ab, kommt die Originaloberfläche
+## Features
+* PCM or FLAC playback at 44.1 and 48 kHz, in sync groups, over LAN or Wi-Fi
+* Volume, mute and output delay controllable from Music Assistant
+* Display: cover art, title, artist, album, progress, clock, battery level, network icon
+* Brightness follows the light sensor, or set to a fixed level
+* Menu: network status, Wi-Fi scan and password entry, brightness, reboot, original interface
+* Presets 1-6 and further buttons freely assignable through Home Assistant
+* Starts on power-up; if the program keeps crashing, the original interface comes back
 
-## Voraussetzungen
-* Logitech **Squeezebox Radio** oder **UE Smart Radio** (Modell X-R0001)
-* Linux-Rechner mit `git`, `python3`, `python3-venv`, `ssh`, `md5sum`
+## Requirements
+* Logitech **Squeezebox Radio** or **UE Smart Radio** (model X-R0001)
+* A Linux machine with `git`, `python3`, `python3-venv`, `ssh`, `md5sum`
   (Debian/Ubuntu: `sudo apt install git python3-venv openssh-client`)
-* Etwa 1 GB Platz und Internetzugang zum Bauen
-* Music Assistant mit aktiviertem Sendspin-Anbieter
-* Optional Home Assistant für die Presets
+* About 1 GB of disk space and internet access for building
+* Music Assistant with the Sendspin provider enabled
+* Optional: Home Assistant for the presets
 
-## 1. Radio vorbereiten
-1. **Squeezebox-Firmware:** Ein *UE Smart Radio* muss zuerst zurück auf die Squeezebox-Firmware,
-   siehe [Anleitung von Lyrion](https://lyrion.org/getting-started/migrate-from-uesr/).
-2. **Netzwerk:** WLAN in der Originaloberfläche einrichten (oder Netzwerkkabel einstecken).
-3. **SSH einschalten:** *Einstellungen → Erweitert → Remote Login*. Dort steht auch die IP-Adresse.
-4. Das Standardpasswort ist `1234`. Ändern lässt es sich mit `passwd` auf dem Radio.
+## 1. Prepare the radio
+1. **Squeezebox firmware:** a *UE Smart Radio* has to be migrated back to the Squeezebox firmware
+   first, see the [Lyrion guide](https://lyrion.org/getting-started/migrate-from-uesr/).
+2. **Network:** set up Wi-Fi in the original interface (or plug in a network cable).
+3. **Enable SSH:** *Settings → Advanced → Remote Login*. The IP address is shown there as well.
+4. The default password is `1234`. You can change it with `passwd` on the radio.
 
-## 2. Programm bauen
+## 2. Build
     git clone https://github.com/olafkenfenheuer/squeezebox-sendspin
     cd squeezebox-sendspin
     cp app/config.example.h app/config.h
-    nano app/config.h      # IP von Home Assistant und eine eigene Webhook-ID
+    nano app/config.h      # IP of Home Assistant and your own webhook ID
     ./setup.sh
 
-`setup.sh` lädt sendspin-cpp und stb in festen Versionen, installiert [Zig](https://ziglang.org/) als
-Cross-Compiler in eine lokale Python-Umgebung (`.venv`) und baut `build/sendspin-radio` (statisch,
-ARMv5, etwa 1,5 MB). Am System wird nichts installiert. Wer Home Assistant nicht nutzt, kann
-`config.h` unverändert lassen.
+`setup.sh` fetches pinned versions of sendspin-cpp and stb, installs [Zig](https://ziglang.org/) as a
+cross compiler into a local Python environment (`.venv`) and builds `build/sendspin-radio` (static,
+ARMv5, about 1.5 MB). Nothing is installed system-wide. If you don't use Home Assistant, you can
+leave `config.h` unchanged.
 
-## 3. Installieren
-    ./install.sh -m IP-VON-MUSIC-ASSISTANT IP-DES-RADIOS
+## 3. Install
+    ./install.sh -m MUSIC-ASSISTANT-IP RADIO-IP
 
-| Option | Bedeutung | Standard |
+| Option | Meaning | Default |
 |---|---|---|
-| `-m` | IP von Music Assistant (Pflicht) | |
-| `-n` | Name des Players in Music Assistant | `Radio` |
-| `-t` | Überschrift oben links im Display | `Sendspin` |
-| `-u` | alles wieder entfernen | |
+| `-m` | IP of Music Assistant (required) | |
+| `-n` | player name in Music Assistant | `Radio` |
+| `-t` | heading in the top left corner of the display | `Sendspin` |
+| `-u` | remove everything again | |
 
-Beispiel für ein zweites Gerät:
+Example for a second device:
 
-    ./install.sh -m 192.168.1.10 -n Küchenradio 192.168.1.51
+    ./install.sh -m 192.168.1.10 -n Kitchen 192.168.1.51
 
-Das Skript fragt das Passwort einmal ab, prüft, dass es wirklich eine Squeezebox Radio ist, kopiert
-die Dateien mit Prüfsummenkontrolle und startet das Radio neu. Es legt nur neue Dateien an:
+The script asks for the password once, checks that the target really is a Squeezebox Radio, copies
+the files with checksum verification and reboots the radio. (Its messages are in German.) It only
+adds new files:
 
-| Datei auf dem Radio | Zweck |
+| File on the radio | Purpose |
 |---|---|
-| `/usr/bin/sendspin-radio` | das Programm |
-| `/etc/init.d/rcS.local` | Autostart anstelle der Originaloberfläche |
-| `/etc/init.d/sendspin-radio.sh` | Startskript (Netzwerk, Mischer, Neustart bei Absturz) |
-| `/etc/sendspin-url`, `-name`, `-titel` | Einstellungen |
-| `/etc/sendspin-mixer.sh` | Audio-Mischer wie in der Originaloberfläche |
+| `/usr/bin/sendspin-radio` | the program |
+| `/etc/init.d/rcS.local` | autostart in place of the original interface |
+| `/etc/init.d/sendspin-radio.sh` | launcher (network, mixer, restart after a crash) |
+| `/etc/sendspin-url`, `-name`, `-titel` | settings |
+| `/etc/sendspin-mixer.sh` | audio mixer settings as used by the original interface |
 
-Ein erneuter Aufruf aktualisiert die Installation.
+Running it again updates the installation.
 
-## Bedienung
-| Element | Funktion |
+## Controls
+| Control | Function |
 |---|---|
-| Lautstärkerad | lauter / leiser, drücken = stumm |
-| Play, Pause | Wiedergabe starten, anhalten |
-| Spulen | voriger / nächster Titel |
-| Power | stumm und Display aus, erneut drücken zum Aufwecken |
-| Haus | Menü öffnen / schließen |
-| Großes Rad | im Menü wählen, drücken = bestätigen; sonst Preset wählen und starten |
-| Pfeil links | zurück; bei der Passworteingabe Zeichen löschen |
-| Preset 1–6 | über Home Assistant |
-| Glocke, Plus | werden an Home Assistant gemeldet |
+| Volume wheel | louder / quieter, press = mute |
+| Play, Pause | start and pause playback |
+| Rewind, Forward | previous / next track |
+| Power | mute and display off, press again to wake up |
+| Home | open / close the menu |
+| Large wheel | in the menu: select, press = confirm; otherwise choose a preset and start it |
+| Arrow left | back; deletes a character during password entry |
+| Preset 1-6 | via Home Assistant |
+| Bell, Plus | reported to Home Assistant |
 
-**Menü:** Netzwerk (WLAN-Name, IP-Adressen, Verbindung) · WLAN wählen · Helligkeit · Info ·
-Neustart · Originaloberfläche (bis zum nächsten Neustart).
+**Menu:** *Netzwerk* (network: Wi-Fi name, IP addresses, connection) · *WLAN wählen* (choose Wi-Fi) ·
+*Helligkeit* (brightness) · *Info* · *Neustart* (reboot) · *Originaloberfläche* (original interface,
+until the next reboot).
 
-**Symbole oben rechts:** Netzwerkstecker = Kabel, Balken = WLAN-Signal; Akku mit Ladestand
-(farbig = lädt, rot = fast leer). Ohne Akku wird nichts angezeigt.
+**Icons top right:** network plug = cable, bars = Wi-Fi signal; battery with charge level
+(coloured = charging, red = almost empty). Without a battery nothing is shown.
 
 ## Music Assistant
-Das Radio erscheint unter seinem Namen als Sendspin-Player und kann in Sync-Gruppen aufgenommen
-werden. Die Verbindung ist verschlüsselt, aber ohne Kopplung (*unpaired access*). Hört man im Raum
-einen Versatz, lässt er sich in den Player-Einstellungen über die statische Verzögerung ausgleichen:
-höherer Wert = Player spielt früher.
+The radio appears under its name as a Sendspin player and can be added to sync groups. The
+connection is encrypted but not paired (*unpaired access*). If you hear an offset between rooms,
+compensate it with the static delay in the player settings: a higher value makes the player play
+earlier.
 
-## Home Assistant: Presets
-Eine Preset-Taste schickt `{"radio": "Radio", "button": "preset_1"}` an einen Webhook (nur im
-Heimnetz gültig). Die beiden Skripte richten das ein. Sie laufen **auf dem Home-Assistant-Rechner**
-(z. B. im SSH-Add-on, Python-Paket `websockets`):
+## Home Assistant: presets
+A preset button sends `{"radio": "Radio", "button": "preset_1"}` to a webhook (accepted from the
+local network only). Two scripts set this up. They run **on the Home Assistant machine** (for example
+in the SSH add-on, needs the Python package `websockets`):
 
-1. `WEBHOOK_ID=deine-id python3 tools/ha_setup.py`
-   legt `input_text.radio_preset_1..6` und die Automation *Squeezebox Radio Tasten* an.
-   Mit `DASHBOARD=url-pfad` kommt eine Karte in dieses Dashboard.
-2. Optional Auswahlfelder direkt am Gerät: auf dem Linux-Rechner
-   `MA_HOST=... MA_TOKEN=... python3 tools/ma_library.py`, die erzeugte `lib.json` nach
-   `/tmp/lib.json` auf Home Assistant kopieren und dort `python3 tools/ha_selects.py` ausführen.
-   Zur Auswahl stehen alle Radiosender und die favorisierten Playlisten.
+1. `WEBHOOK_ID=your-id python3 tools/ha_setup.py`
+   creates `input_text.radio_preset_1..6` and the automation *Squeezebox Radio Tasten*.
+   With `DASHBOARD=url-path` it also adds a card to that dashboard.
+2. Optionally, drop-down fields directly on the device page: on your Linux machine run
+   `MA_HOST=... MA_TOKEN=... python3 tools/ma_library.py`, copy the resulting `lib.json` to
+   `/tmp/lib.json` on Home Assistant and run `python3 tools/ha_selects.py` there.
+   All radio stations and your favourite playlists are offered.
 
-Grenze: Die Skripte sind für **einen** Player mit der Entität `media_player.radio` gedacht. Für
-weitere Radios die Automation um den Wert `radio` aus dem Webhook erweitern.
+Limitation: the scripts are written for **one** player with the entity `media_player.radio`. For
+additional radios, extend the automation to evaluate the `radio` value from the webhook.
 
-## Entfernen und Notfälle
-* **Sauber entfernen:** `./install.sh -u IP-DES-RADIOS`
-* **Nur Autostart abschalten:** auf dem Radio `touch /etc/sendspin-aus`, dann `reboot`
-* **Einmal die Originaloberfläche:** Menü → Originaloberfläche
-* **Gar nichts geht mehr:** beim Einschalten **ADD (Plus)** gedrückt halten. Der Werksreset löscht
-  alle Änderungen, auch die SSH- und WLAN-Einstellung.
+## Uninstall and recovery
+* **Remove cleanly:** `./install.sh -u RADIO-IP`
+* **Only disable autostart:** `touch /etc/sendspin-aus` on the radio, then `reboot`
+* **Original interface once:** menu → *Originaloberfläche*
+* **Nothing works any more:** hold **ADD (plus)** while switching on. The factory reset removes all
+  changes, including the SSH and Wi-Fi settings.
 
-## Fehlersuche
-* Protokoll auf dem Radio: `cat /var/log/sendspin.log` (nach Neustart leer)
-* **SSH verweigert die Verbindung:** Der Server ist alt. Manuell so verbinden:
+## Troubleshooting
+* Log on the radio: `cat /var/log/sendspin.log` (empty after a reboot)
+* **SSH refuses the connection:** the server is old. Connect manually like this:
 
       ssh -o HostKeyAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group14-sha1 \
-          -o Ciphers=+aes128-cbc -o MACs=+hmac-sha1 root@IP-DES-RADIOS
+          -o Ciphers=+aes128-cbc -o MACs=+hmac-sha1 root@RADIO-IP
 
-* **`REMOTE HOST IDENTIFICATION HAS CHANGED`:** Unter der IP lief früher ein anderes Gerät:
+* **`REMOTE HOST IDENTIFICATION HAS CHANGED`:** a different device used this IP before:
   `ssh-keygen -R IP`
-* **Player erscheint nicht:** IP von Music Assistant prüfen (`/etc/sendspin-url`), Port 8927
-* **Aussetzer:** möglichst Netzwerkkabel verwenden
+* **Player does not show up:** check the Music Assistant IP (`/etc/sendspin-url`), port 8927
+* **Dropouts:** use a network cable if possible
 
-## Technik
-Die Hardware: i.MX25 (ARM926, 400 MHz, ohne Gleitkommaeinheit), 64 MB RAM, 128 MB Flash, Display
-320×240. Das Programm braucht rund 10–30 % CPU.
+## Internals
+Hardware: i.MX25 (ARM926, 400 MHz, no FPU), 64 MB RAM, 128 MB flash, 320×240 display. The program
+needs about 10-30 % CPU. Source comments are in German.
 
-| Datei | Inhalt |
+| File | Content |
 |---|---|
-| `app/main.cpp` | Sendspin-Client, Tastenbelegung, Titelanzeige |
-| `app/alsa_sink.h` | Tonausgabe direkt über Kernel-ioctls, meldet die Abspielzeit für die Synchronisation |
-| `app/ui.h` | Framebuffer, Schrift, Cover, Eingabegeräte, Helligkeit |
-| `app/menu.h` | Menü, WLAN, Akku- und Netzanzeige |
-| `app/ha.h` | Webhook und Uhrzeit von Home Assistant |
-| `tc/atomics_armv5.c` | atomare Operationen für ARMv5 |
+| `app/main.cpp` | Sendspin client, button mapping, now-playing screen |
+| `app/alsa_sink.h` | audio output via raw kernel ioctls, reports playback time for synchronisation |
+| `app/ui.h` | framebuffer, fonts, cover art, input devices, brightness |
+| `app/menu.h` | menu, Wi-Fi, battery and network indicators |
+| `app/ha.h` | webhook and time from Home Assistant |
+| `tc/atomics_armv5.c` | atomic operations for ARMv5 |
 
-Stolpersteine, falls jemand selbst portiert:
-* `echo 2 > /proc/cpu/alignment`, sonst scheitert der Noise-Handshake mit MAC-Fehler
-* Der Kernel kennt `CLOCK_MONOTONIC_RAW` nicht (Patch in `patches/`)
-* `struct input_event` ist hier 16 Byte lang, nicht 24
-* Der Konsolen-Bildschirmschoner schaltet das Display ab, wenn das Programm die Tasten greift
-* Das Display ist hochkant (240×320) verbaut und wird im Programm gedreht
-* Die Audio-Weiche der Originalsoftware (`babydsp`) wird nicht verwendet
+Pitfalls, in case you port something yourself:
+* `echo 2 > /proc/cpu/alignment`, otherwise the Noise handshake fails with a MAC error
+* The kernel has no `CLOCK_MONOTONIC_RAW` (patch in `patches/`)
+* `struct input_event` is 16 bytes here, not 24
+* The console screen blanker switches the display off when the program grabs the keys
+* The panel is mounted in portrait (240×320) and rotated in software
+* The audio crossover of the original software (`babydsp`) is not used
 
-## Lizenz
-Apache 2.0. Verwendet [sendspin-cpp](https://github.com/Sendspin/sendspin-cpp) (Apache 2.0) und
-[stb](https://github.com/nothings/stb) (MIT / Public Domain).
+## License
+Apache 2.0. Uses [sendspin-cpp](https://github.com/Sendspin/sendspin-cpp) (Apache 2.0) and
+[stb](https://github.com/nothings/stb) (MIT / public domain).
