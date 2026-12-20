@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs or removes the Sendspin player on a Squeezebox Radio.
 #
-#   ./install.sh -m MUSIC-ASSISTANT-IP [-n name] [-t title] [-l de|en|fr|es|nl] [-H HOME-ASSISTANT-IP -w WEBHOOK-ID] RADIO-IP
+#   ./install.sh -m MUSIC-ASSISTANT-IP [-n name] [-t title] [-l de|en|fr|es|nl] [-H HOME-ASSISTANT-IP -w WEBHOOK-ID] [-V version] RADIO-IP
 #   ./install.sh -u RADIO-IP            # uninstall, restore the original interface
 #
 # Requires SSH enabled on the radio and build/sendspin-radio (from a release or ./setup.sh).
@@ -9,8 +9,8 @@ set -eu
 cd "$(dirname "$0")"
 
 usage() { sed -n '3,6p' "$0" | cut -c3-; exit 1; }
-MA="" NAME="Radio" TITEL="Sendspin" REMOVE=0 HA="" WEBHOOK="" SPRACHE=""
-while getopts "m:n:t:l:H:w:uh" o; do
+MA="" NAME="Radio" TITEL="Sendspin" REMOVE=0 HA="" WEBHOOK="" SPRACHE="" VERSION=""
+while getopts "m:n:t:l:H:w:V:uh" o; do
     case $o in
         m) MA=$OPTARG ;;
         n) NAME=$OPTARG ;;
@@ -18,6 +18,7 @@ while getopts "m:n:t:l:H:w:uh" o; do
         l) case $OPTARG in de|en|fr|es|nl) SPRACHE=$OPTARG ;; *) usage ;; esac ;;
         H) HA=$OPTARG ;;
         w) WEBHOOK=$OPTARG ;;
+        V) VERSION=$OPTARG ;;
         u) REMOVE=1 ;;
         *) usage ;;
     esac
@@ -78,6 +79,11 @@ printf '%s\n' "$TITEL" > "$TMP/titel"
 put "$TMP/url" /etc/sendspin-url 644
 put "$TMP/name" /etc/sendspin-name 644
 put "$TMP/titel" /etc/sendspin-titel 644
+# Fuer die Update-Anzeige in Home Assistant (siehe update.py); ohne -V (z.B. Eigenbau) bleibt es leer
+if [ -n "$VERSION" ]; then
+    printf '%s\n' "$VERSION" > "$TMP/version"
+    put "$TMP/version" /etc/sendspin-version 644
+fi
 # Without -l the language chosen in the menu is kept (factory default: English)
 if [ -n "$SPRACHE" ]; then
     printf '%s\n' "$SPRACHE" > "$TMP/sprache"

@@ -100,6 +100,14 @@ int main(int argc, char** argv) {
         if (fgets(line, sizeof(line), f)) title.assign(line, strcspn(line, "\r\n"));
         fclose(f);
     }
+    // Von install.sh/der HA-Integration beim Installieren abgelegt: welches GitHub-Release das ist
+    // (fuer die Update-Anzeige in Home Assistant, siehe custom_components/.../update.py).
+    std::string fw_version;
+    if (FILE* f = fopen("/etc/sendspin-version", "r")) {
+        char line[32] = "";
+        if (fgets(line, sizeof(line), f)) fw_version.assign(line, strcspn(line, "\r\n"));
+        fclose(f);
+    }
 
     SendspinClientConfig config;
     config.name = name;
@@ -395,7 +403,8 @@ int main(int argc, char** argv) {
                 const int level = ha_level ? ha_level : menu.brightness ? menu.brightness : light.percent();
                 radio::notify_ha(name, "status", ",\"ip\":\"" + ip + "\",\"display\":\"" + (on ? "on" : "off") +
                                                      "\",\"level\":" + std::to_string(level) +
-                                                     ",\"timeout\":" + std::to_string(menu.off_minutes));
+                                                     ",\"timeout\":" + std::to_string(menu.off_minutes) +
+                                                     ",\"version\":\"" + fw_version + "\"");
             }
         }
         if (st.cover.take(st.cover_img)) st.dirty = true;
