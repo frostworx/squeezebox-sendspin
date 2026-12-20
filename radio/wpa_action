@@ -1,0 +1,28 @@
+#!/bin/sh
+# Replaces the factory /etc/network/wpa_action. On a plain reboot with Wi-Fi as the
+# only connection, the factory script just kicks an already-running DHCP client -
+# but "ifup -a" at boot races wpa_supplicant's association, so no DHCP client is
+# running yet and the radio stays without an IP. This starts it the first time too.
+
+IFNAME=$1
+CMD=$2
+
+/usr/bin/logger "wpa_action $IFNAME $CMD"
+
+if [ "$CMD" = "CONNECTED" ]; then
+	if [ -r /var/run/udhcpc.$IFNAME.pid ] && kill -0 `cat /var/run/udhcpc.$IFNAME.pid` 2>/dev/null; then
+		# Already running: kick DHCP client to do a renewal
+		kill -usr1 `cat /var/run/udhcpc.$IFNAME.pid`
+	else
+		# Not running yet (boot-time race between wpa_supplicant and ifup -a): bring it up now
+		MAPPED=`/etc/network/if_mapping`
+		if [ -n "$MAPPED" ]; then
+			/sbin/ifup $IFNAME=$MAPPED 2>&1 | /usr/bin/logger -t wpa_action_ifup
+		fi
+	fi
+fi
+
+if [ "$CMD" = "DISCONNECTED" ]; then
+	# TODO any actions still needed?
+	:
+fi

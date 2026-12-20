@@ -71,6 +71,7 @@ echo "Copying files ..."
 put build/sendspin-radio /usr/bin/sendspin-radio 755
 put radio/sendspin-radio.sh /etc/init.d/sendspin-radio.sh 755
 put radio/sendspin-mixer.sh /etc/sendspin-mixer.sh 755
+put radio/wpa_action /etc/network/wpa_action 755
 printf 'ws://%s:8927/sendspin\n' "$MA" > "$TMP/url"
 printf '%s\n' "$NAME" > "$TMP/name"
 printf '%s\n' "$TITEL" > "$TMP/titel"

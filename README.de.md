@@ -90,7 +90,8 @@ Beispiel für ein zweites Gerät:
     ./install.sh -m 192.168.1.10 -n Küchenradio 192.168.1.51
 
 Das Skript fragt das Passwort einmal ab, prüft, dass es wirklich eine Squeezebox Radio ist, kopiert
-die Dateien mit Prüfsummenkontrolle und startet das Radio neu. Es legt nur neue Dateien an:
+die Dateien mit Prüfsummenkontrolle und startet das Radio neu. Es legt vor allem neue Dateien an
+und ersetzt ein Werksskript:
 
 | Datei auf dem Radio | Zweck |
 |---|---|
@@ -100,6 +101,7 @@ die Dateien mit Prüfsummenkontrolle und startet das Radio neu. Es legt nur neue
 | `/etc/sendspin-url`, `-name`, `-titel` | Einstellungen |
 | `/etc/sendspin-ha` | Home Assistant (nur mit `-H`/`-w`) |
 | `/etc/sendspin-mixer.sh` | Audio-Mischer wie in der Originaloberfläche |
+| `/etc/network/wpa_action` | ersetzt das Werksskript; behebt einen Boot-Wettlauf WLAN/DHCP (siehe Fehlersuche) |
 
 Ein erneuter Aufruf aktualisiert die Installation.
 
@@ -184,6 +186,10 @@ anpassen und die Entitäten in Home Assistant entsprechend umbenennen.
   `ssh-keygen -R IP`
 * **Player erscheint nicht:** IP von Music Assistant prüfen (`/etc/sendspin-url`), Port 8927
 * **Aussetzer:** möglichst Netzwerkkabel verwenden
+* **Keine IP nach Neustart bei reinem WLAN-Betrieb:** Die Werks-Netzwerkskripte haben einen
+  Boot-Wettlauf zwischen `wpa_supplicant` und `ifup -a` - das WLAN kann verbunden sein, aber
+  ohne DHCP-Adresse bleiben. `install.sh` ersetzt `/etc/network/wpa_action` durch eine Fassung,
+  die den DHCP-Client selbst startet, sobald WLAN verbindet, statt nur einen laufenden zu erneuern.
 * **Kein Ton:** Steht „stumm“ im Display? Dann das Lautstärkerad drücken.
 
 ## Technik

@@ -97,8 +97,8 @@ Example for a second device:
     ./install.sh -m 192.168.1.10 -n Kitchen 192.168.1.51
 
 The script asks for the password once, checks that the target really is a Squeezebox Radio, copies
-the files with checksum verification and reboots the radio. It only
-adds new files:
+the files with checksum verification and reboots the radio. It mostly
+adds new files, and replaces one factory script:
 
 | File on the radio | Purpose |
 |---|---|
@@ -108,6 +108,7 @@ adds new files:
 | `/etc/sendspin-url`, `-name`, `-titel` | settings |
 | `/etc/sendspin-ha` | Home Assistant (only with `-H`/`-w`) |
 | `/etc/sendspin-mixer.sh` | audio mixer settings as used by the original interface |
+| `/etc/network/wpa_action` | replaces the factory script; fixes a boot-time Wi-Fi/DHCP race (see Troubleshooting) |
 
 Running it again updates the installation.
 
@@ -185,6 +186,10 @@ Home Assistant accordingly.
   `ssh-keygen -R IP`
 * **Player does not show up:** check the Music Assistant IP (`/etc/sendspin-url`), port 8927
 * **Dropouts:** use a network cable if possible
+* **No IP after a reboot with Wi-Fi only:** the factory network scripts have a boot-time race
+  between `wpa_supplicant` and `ifup -a`, so the Wi-Fi interface can come up associated but
+  without a DHCP lease. `install.sh` replaces `/etc/network/wpa_action` with a version that
+  starts the DHCP client itself once Wi-Fi associates, instead of only renewing an existing one.
 * **No sound:** does the display say *muted*? Press the volume wheel.
 
 ## Internals
