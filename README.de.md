@@ -147,6 +147,8 @@ einen Versatz, lässt er sich in den Player-Einstellungen über die statische Ve
 höherer Wert = Player spielt früher.
 
 ## Home Assistant: Presets
+> **Einfachere Alternative:** [ha-squeezebox-sendspin](https://github.com/olafkenfenheuer/ha-squeezebox-sendspin) ist eine HACS-Integration, die den Player per SSH installiert und Presets, Gruppen-Taste und Display-Steuerung per Einrichtungsdialog statt der Skripte unten anlegt.
+
 Jedes Radio hat **eigene** Presets 1-6. Eine Preset-Taste meldet Radionamen und Taste an einen Webhook
 (nur im Heimnetz gültig), und die Automation *Squeezebox Radio Tasten* spielt das gewählte Programm auf
 genau diesem Radio. Belegt werden die Presets über Auswahlfelder auf der Geräteseite des Radios.

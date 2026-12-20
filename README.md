@@ -148,6 +148,8 @@ compensate it with the static delay in the player settings: a higher value makes
 earlier.
 
 ## Home Assistant: presets
+> **Easier alternative:** [ha-squeezebox-sendspin](https://github.com/olafkenfenheuer/ha-squeezebox-sendspin) is a HACS integration that installs the player via SSH and sets up presets, the group button and display control for you, through a config flow instead of the scripts below.
+
 Every radio has its **own** presets 1-6. A preset button reports the radio name and the button to a
 webhook (accepted from the local network only), and the automation *Squeezebox Radio Tasten* plays the
 selected item on exactly that radio. Presets are assigned with drop-down fields on the radio's device page.
