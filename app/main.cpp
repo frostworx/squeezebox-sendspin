@@ -505,6 +505,8 @@ int main(int argc, char** argv) {
             if (t < st.volume_until) {
                 screen.fill(20, 206, 280, 24, radio::DARK);
                 screen.fill(24, 210, 272 * player.get_volume() / 100, 16, radio::ACCENT);
+                screen.text(std::to_string(player.get_volume()) + "%", 20, 209, 280, 1, 16, true, radio::WHITE,
+                            true);
                 next_frame = st.volume_until;
             } else if (!idle && dur > 0) {
                 const uint32_t pos = std::min(meta.get_track_progress_ms(), dur);
