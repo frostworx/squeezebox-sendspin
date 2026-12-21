@@ -195,6 +195,9 @@ int main(int argc, char** argv) {
     int ha_level = 0;                // Helligkeit von Home Assistant, 0 = Menue
     std::string reported;            // zuletzt gemeldeter Zustand
     int64_t next_report = 0, next_repeat = 0;
+    // true, bis ein Report tatsaechlich fehlschlaegt (z.B. Home Assistant kurz nach dem Boot noch
+    // nicht erreichbar) - dann wird in 2s erneut versucht statt die vollen 5 Minuten zu warten.
+    auto report_ok = std::make_shared<std::atomic<bool>>(true);
     radio::Backlight light;
     int64_t next_light = 0;
 
@@ -397,14 +400,15 @@ int main(int argc, char** argv) {
             const std::string ip = radio::own_ip();
             const bool on = !(st.off || dark);
             const std::string now_state = ip + (on ? " on " : " off ") + std::to_string(ha_level) + " " + std::to_string(menu.off_minutes);
-            if (!ip.empty() && (now_state != reported || t >= next_repeat)) {
+            if (!ip.empty() && (now_state != reported || t >= next_repeat || !report_ok->load())) {
                 reported = now_state;
                 next_repeat = t + 300000;
                 const int level = ha_level ? ha_level : menu.brightness ? menu.brightness : light.percent();
                 radio::notify_ha(name, "status", ",\"ip\":\"" + ip + "\",\"display\":\"" + (on ? "on" : "off") +
                                                      "\",\"level\":" + std::to_string(level) +
                                                      ",\"timeout\":" + std::to_string(menu.off_minutes) +
-                                                     ",\"version\":\"" + fw_version + "\"");
+                                                     ",\"version\":\"" + fw_version + "\"",
+                                  report_ok);
             }
         }
         if (st.cover.take(st.cover_img)) st.dirty = true;

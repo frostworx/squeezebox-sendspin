@@ -12,6 +12,7 @@
 #include <ctime>
 #include <unistd.h>
 
+#include <memory>
 #include <string>
 #include <thread>
 
@@ -58,29 +59,42 @@ inline std::string own_ip() {
     return out;
 }
 
-inline void notify_ha(const std::string& name, const std::string& button, const std::string& extra = "") {
-    if (ha.host.empty()) return;
-    std::thread([name, button, extra] {
+/// `ok_out`, wenn gesetzt, bekommt nach Abschluss (im Hintergrundthread, also nicht sofort) true
+/// oder false - fuer Aufrufer, die eine fehlgeschlagene Zustellung bemerken und zeitnah erneut
+/// senden wollen, statt sich auf "detach-and-forget" zu verlassen (siehe Status-Report in main.cpp:
+/// ohne das wuerde ein Fehlschlag kurz nach dem Boot, etwa weil Home Assistant noch nicht
+/// erreichbar ist, erst nach der naechsten 5-Minuten-Wiederholung korrigiert).
+inline void notify_ha(const std::string& name, const std::string& button, const std::string& extra = "",
+                       std::shared_ptr<std::atomic<bool>> ok_out = nullptr) {
+    if (ha.host.empty()) {
+        if (ok_out) *ok_out = false;
+        return;
+    }
+    std::thread([name, button, extra, ok_out] {
+        bool ok = false;
         const int s = socket(AF_INET, SOCK_STREAM, 0);
-        if (s < 0) return;
-        const timeval tv{3, 0};
-        setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
-        setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-        sockaddr_in a{};
-        a.sin_family = AF_INET;
-        a.sin_port = htons(ha.port);
-        inet_pton(AF_INET, ha.host.c_str(), &a.sin_addr);
-        if (connect(s, reinterpret_cast<sockaddr*>(&a), sizeof(a)) == 0) {
-            const std::string body = "{\"radio\":\"" + name + "\",\"button\":\"" + button + "\"" + extra + "}";
-            const std::string req = std::string("POST /api/webhook/") + ha.webhook + " HTTP/1.1\r\nHost: homeassistant\r\n"
-                                    "Content-Type: application/json\r\nConnection: close\r\nContent-Length: " +
-                                    std::to_string(body.size()) + "\r\n\r\n" + body;
-            if (send(s, req.data(), req.size(), MSG_NOSIGNAL) > 0) {
-                char answer[64];
-                (void)!recv(s, answer, sizeof(answer), 0);
+        if (s >= 0) {
+            const timeval tv{3, 0};
+            setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+            setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+            sockaddr_in a{};
+            a.sin_family = AF_INET;
+            a.sin_port = htons(ha.port);
+            inet_pton(AF_INET, ha.host.c_str(), &a.sin_addr);
+            if (connect(s, reinterpret_cast<sockaddr*>(&a), sizeof(a)) == 0) {
+                const std::string body = "{\"radio\":\"" + name + "\",\"button\":\"" + button + "\"" + extra + "}";
+                const std::string req = std::string("POST /api/webhook/") + ha.webhook + " HTTP/1.1\r\nHost: homeassistant\r\n"
+                                        "Content-Type: application/json\r\nConnection: close\r\nContent-Length: " +
+                                        std::to_string(body.size()) + "\r\n\r\n" + body;
+                if (send(s, req.data(), req.size(), MSG_NOSIGNAL) > 0) {
+                    char answer[64];
+                    (void)!recv(s, answer, sizeof(answer), 0);
+                    ok = true;
+                }
             }
+            close(s);
         }
-        close(s);
+        if (ok_out) *ok_out = ok;
     }).detach();
 }
 
