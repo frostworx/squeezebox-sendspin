@@ -1,0 +1,13 @@
+auto lo
+iface lo inet loopback
+
+mapping eth1
+        script /etc/network/if_mapping
+
+auto eth0
+iface eth0 inet dhcp
+	script /etc/network/udhcpc_action
+
+auto eth1
+iface dwl-2100 inet dhcp
+	script /etc/network/udhcpc_action

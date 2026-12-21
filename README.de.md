@@ -102,6 +102,7 @@ und ersetzt ein Werksskript:
 | `/etc/sendspin-ha` | Home Assistant (nur mit `-H`/`-w`) |
 | `/etc/sendspin-mixer.sh` | Audio-Mischer wie in der Originaloberfläche |
 | `/etc/network/wpa_action` | ersetzt das Werksskript; behebt einen Boot-Wettlauf WLAN/DHCP (siehe Fehlersuche) |
+| `/etc/network/interfaces` | aktiviert Kabel und WLAN gleichzeitig (die Werkseinrichtung startet automatisch nur die gewählte Verbindung) |
 
 Ein erneuter Aufruf aktualisiert die Installation.
 
@@ -186,11 +187,22 @@ anpassen und die Entitäten in Home Assistant entsprechend umbenennen.
   `ssh-keygen -R IP`
 * **Player erscheint nicht:** IP von Music Assistant prüfen (`/etc/sendspin-url`), Port 8927
 * **Aussetzer:** möglichst Netzwerkkabel verwenden
-* **Keine IP nach Neustart bei reinem WLAN-Betrieb:** Die Werks-Netzwerkskripte haben einen
-  Boot-Wettlauf zwischen `wpa_supplicant` und `ifup -a` - das WLAN kann verbunden sein, aber
-  ohne DHCP-Adresse bleiben. `install.sh` ersetzt `/etc/network/wpa_action` durch eine Fassung,
-  die den DHCP-Client selbst startet, sobald WLAN verbindet, statt nur einen laufenden zu erneuern.
-* **Kein Ton:** Steht „stumm“ im Display? Dann das Lautstärkerad drücken.
+* **Keine IP auf WLAN nach Ziehen des Kabels, oder nach Neustart bei reinem WLAN-Betrieb:** Die
+  Werkseinrichtung startet automatisch nur die eine gewählte Verbindung (Kabel oder WLAN), und ihr
+  `wpa_action`-Skript erneuert nur einen bereits laufenden DHCP-Client statt einen neuen zu starten
+  - die andere Verbindung bekommt dadurch nie eine Adresse. `install.sh` liefert
+  `/etc/network/interfaces` mit `eth0` und `eth1` beide auf Autostart und ersetzt
+  `/etc/network/wpa_action` durch eine Fassung, die den DHCP-Client selbst startet, sobald WLAN
+  verbindet. Radios, die vor dieser Änderung eingerichtet wurden, haben nur eine Verbindung auf
+  Autostart; `install.sh` erneut ausführen, um die zweite hinzuzufügen (die im Menü eingerichteten
+  WLAN-Zugangsdaten bleiben erhalten).
+* **Home Assistant entdeckt eine „squeezebox” / „Lyrion Music Server”-Integration:** Die
+  MAC-Adresse (Slim-Devices-OUI) und der Hostname des Radios passen zur eingebauten
+  Geräteerkennung von Home Assistants `squeezebox`-Integration, obwohl kein echter
+  Logitech-/Lyrion-Media-Server läuft - nur die `sendspin-url`, mit der es installiert wurde.
+  Kann gefahrlos ignoriert werden; taucht bei jeder neuen DHCP-Adresse des Radios wieder auf
+  (z. B. nach einem Neustart).
+* **Kein Ton:** Steht „stumm” im Display? Dann das Lautstärkerad drücken.
 
 ## Technik
 Die Hardware: i.MX25 (ARM926, 400 MHz, ohne Gleitkommaeinheit), 64 MB RAM, 128 MB Flash, Display

@@ -109,6 +109,7 @@ adds new files, and replaces one factory script:
 | `/etc/sendspin-ha` | Home Assistant (only with `-H`/`-w`) |
 | `/etc/sendspin-mixer.sh` | audio mixer settings as used by the original interface |
 | `/etc/network/wpa_action` | replaces the factory script; fixes a boot-time Wi-Fi/DHCP race (see Troubleshooting) |
+| `/etc/network/interfaces` | enables cable and Wi-Fi together (factory setup only auto-starts whichever one you chose) |
 
 Running it again updates the installation.
 
@@ -186,11 +187,20 @@ Home Assistant accordingly.
   `ssh-keygen -R IP`
 * **Player does not show up:** check the Music Assistant IP (`/etc/sendspin-url`), port 8927
 * **Dropouts:** use a network cable if possible
-* **No IP after a reboot with Wi-Fi only:** the factory network scripts have a boot-time race
-  between `wpa_supplicant` and `ifup -a`, so the Wi-Fi interface can come up associated but
-  without a DHCP lease. `install.sh` replaces `/etc/network/wpa_action` with a version that
-  starts the DHCP client itself once Wi-Fi associates, instead of only renewing an existing one.
+* **No IP on Wi-Fi after the cable is pulled, or after a reboot with Wi-Fi only:** the factory
+  setup only auto-starts the one interface you chose (cable or Wi-Fi), and its `wpa_action` script
+  only renews an already-running DHCP client instead of starting one, so the other interface never
+  gets an address. `install.sh` ships `/etc/network/interfaces` with both `eth0` and `eth1` set to
+  auto-start, and replaces `/etc/network/wpa_action` with a version that starts the DHCP client
+  itself once Wi-Fi associates. Radios installed before this change only have one interface
+  auto-starting; run `install.sh` again to add the other one (Wi-Fi credentials set up via the menu
+  are kept).
 * **No sound:** does the display say *muted*? Press the volume wheel.
+* **Home Assistant discovers a "squeezebox" / "Lyrion Music Server" integration:** the radio's MAC
+  address (Slim Devices OUI) and hostname match Home Assistant's built-in `squeezebox` integration's
+  discovery, even though no real Logitech/Lyrion Media Server is running - only the `sendspin-url`
+  it was installed with. Safe to ignore; it can reappear whenever the radio gets a new DHCP lease
+  (for example after a reboot).
 
 ## Internals
 Hardware: i.MX25 (ARM926, 400 MHz, no FPU), 64 MB RAM, 128 MB flash, 320×240 display. The program
