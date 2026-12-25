@@ -203,6 +203,8 @@ int main(int argc, char** argv) {
 
     std::vector<uint16_t> base;
     radio::ha.load(url);
+    radio::button_filter.load();
+    radio::debug_log.load();
     radio::load_lang();
     radio::serve_display();
     int64_t next_frame = 0, next_connect = now_ms() + 10000, next_clock = 0;
@@ -218,12 +220,16 @@ int main(int argc, char** argv) {
         }
 
         keys.poll([&](int dev, int type, int code, int value) {
-            fprintf(stderr, "KEY dev=%d type=%d code=%d value=%d\n", dev, type, code, value);
+            if (radio::debug_log.keys)
+                fprintf(stderr, "KEY dev=%d type=%d code=%d value=%d\n", dev, type, code, value);
             last_active = now_ms();
             next_light = 0;  // sofort wieder hell
             const bool was_dark = dark;
             dark = ha_off = false;
-            if (was_dark && type == EV_KEY && code == KEY_POWER) return;  // nur aufwecken, nicht stumm
+            if (was_dark && type == EV_KEY && code == KEY_POWER) {
+                if (value == 1) radio::notify_ha(name, "power");
+                return;  // nur aufwecken, nicht stumm
+            }
             if (type == EV_REL) {
                 if (code == REL_WHEEL && menu.active()) {
                     menu.turn(value < 0 ? 1 : -1);
@@ -247,6 +253,7 @@ int main(int argc, char** argv) {
                     return;
                 }
                 if (code != REL_MISC) return;  // REL_MISC = Lautstaerkeknopf
+                radio::notify_ha(name, value > 0 ? "volume_down" : "volume_up");
                 const int v = std::clamp<int>(player.get_volume() + (value > 0 ? -2 : 2), 0, 100);
                 player.update_volume(uint8_t(v));
                 st.volume_until = now_ms() + 2000;
@@ -269,6 +276,7 @@ int main(int argc, char** argv) {
                     return;
                 }
                 if (code == KEY_HOME) {
+                    radio::notify_ha(name, "home");
                     if (menu.active()) menu.close();
                     else menu.open();
                     st.key_until = 0;
@@ -276,7 +284,9 @@ int main(int argc, char** argv) {
                     next_frame = 0;
                     return;
                 }
+                if (code == KEY_BACK) radio::notify_ha(name, "back");  // zusaetzlich, ohne bisherige Bedienung zu aendern
                 if (menu.active() && (code == KEY_RIGHT || code == KEY_LEFT)) {
+                    radio::notify_ha(name, code == KEY_RIGHT ? "wheel_press" : "back");
                     if (code == KEY_RIGHT) menu.press(now_ms());
                     else menu.back();
                     st.dirty = true;
@@ -284,6 +294,7 @@ int main(int argc, char** argv) {
                     return;
                 }
                 if (opt_until && (code == KEY_RIGHT || code == KEY_LEFT || code == KEY_HOME)) {
+                    radio::notify_ha(name, code == KEY_RIGHT ? "wheel_press" : code == KEY_HOME ? "home" : "back");
                     if (code != KEY_RIGHT) {
                         opt_until = 0;
                     } else {
@@ -307,6 +318,7 @@ int main(int argc, char** argv) {
                             show("Preset " + nr);
                             preset_until = 0;
                         } else {  // Overlay Zufall / Wiederholen
+                            radio::notify_ha(name, "wheel_press");
                             opt_until = now_ms() + 8000;
                             opt_sel = 0;
                             st.key_until = 0;
@@ -314,28 +326,46 @@ int main(int argc, char** argv) {
                             next_frame = 0;
                         }
                         break;
-                    case KEY_PLAY: send(SendspinControllerCommand::PLAY); break;
+                    case KEY_PLAY:
+                        radio::notify_ha(name, "play");
+                        send(SendspinControllerCommand::PLAY);
+                        break;
                     case KEY_PLAYPAUSE:  // Pause-Taste
+                        radio::notify_ha(name, "playpause");
                         send(st.playing ? SendspinControllerCommand::PAUSE : SendspinControllerCommand::PLAY);
                         break;
-                    case KEY_NEXTSONG: send(SendspinControllerCommand::NEXT); break;
-                    case KEY_PREVIOUSSONG: send(SendspinControllerCommand::PREVIOUS); break;
+                    case KEY_NEXTSONG:
+                        radio::notify_ha(name, "next");
+                        send(SendspinControllerCommand::NEXT);
+                        break;
+                    case KEY_PREVIOUSSONG:
+                        radio::notify_ha(name, "previous");
+                        send(SendspinControllerCommand::PREVIOUS);
+                        break;
                     case KEY_MUTE:
+                        radio::notify_ha(name, "mute");
                         player.update_muted(!player.get_muted());
                         show(radio::tr(player.get_muted() ? radio::T::MUTED_TOAST : radio::T::SOUND_ON));
                         break;
                     case KEY_POWER:  // Display aus und stumm, nochmal drueken weckt auf
+                        radio::notify_ha(name, "power");
                         st.off = !st.off;
                         player.update_muted(st.off);
                         st.dirty = true;
                         break;
                     case KEY_LEFT:
+                        radio::notify_ha(name, "back");
                         st.key_until = st.volume_until = 0;
                         st.dirty = true;
                         break;
+                    case KEY_BACK:  // bereits oben gemeldet; bisherige Anzeige wie bei unbekannten Tasten
+                        show(std::string(radio::tr(radio::T::KEY)) + " " + std::to_string(dev) + "/" + std::to_string(code));
+                        break;
                     case KEY_SLEEP: radio::notify_ha(name, "glocke"); show(radio::tr(radio::T::BELL)); break;
                     case KEY_KPPLUS: radio::notify_ha(name, "plus"); break;  // Gruppe rein/raus
-                    default: show(std::string(radio::tr(radio::T::KEY)) + " " + std::to_string(dev) + "/" + std::to_string(code));
+                    default:
+                        radio::notify_ha(name, "key_" + std::to_string(dev) + "_" + std::to_string(code));
+                        show(std::string(radio::tr(radio::T::KEY)) + " " + std::to_string(dev) + "/" + std::to_string(code));
                 }
             }
         });

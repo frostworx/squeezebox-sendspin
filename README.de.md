@@ -22,6 +22,7 @@ C++-Programm ersetzt, mit Anzeige, Tasten, Drehrädern und Menü.
 * [Bedienung](#bedienung)
 * [Music Assistant](#music-assistant)
 * [Home Assistant: Presets](#home-assistant-presets)
+* [Home Assistant: Tasten-Events](#home-assistant-tasten-events)
 * [Entfernen und Notfälle](#entfernen-und-notfälle)
 * [Fehlersuche](#fehlersuche)
 * [Technik](#technik)
@@ -35,6 +36,7 @@ C++-Programm ersetzt, mit Anzeige, Tasten, Drehrädern und Menü.
 * Helligkeit automatisch nach Lichtsensor oder fest
 * Menü: Netzwerkstatus, WLAN suchen und Passwort eingeben, Helligkeit, Neustart, Originaloberfläche
 * Mit Home Assistant: eigene Presets 1–6 je Radio, Plus-Taste fügt das Radio einer Gruppe hinzu
+* Konfigurierbare Webhooks für alle 19 physischen Tasten als Automation-Trigger
 * Startet nach dem Einschalten selbst; stürzt das Programm wiederholt ab, kommt die Originaloberfläche
 
 ## Voraussetzungen
@@ -82,7 +84,7 @@ ARMv5, etwa 1,5 MB). Am System wird nichts installiert.
 | `-n` | Name des Players in Music Assistant | `Radio` |
 | `-l` | Sprache im Display: `de`, `en`, `fr`, `es`, `nl` (auch im Menü umstellbar) | `en` |
 | `-t` | Überschrift oben links im Display | `Sendspin` |
-| `-H`, `-w` | IP von Home Assistant und Webhook-ID (nur für Presets und Plus-Taste; Webhook-ID frei wählen) | |
+| `-H`, `-w` | IP von Home Assistant und Webhook-ID (Presets, Tasten-Events und Display-Steuerung; Webhook-ID frei wählen) | |
 | `-u` | alles wieder entfernen | |
 
 Beispiel für ein zweites Gerät:
@@ -100,6 +102,8 @@ und ersetzt ein Werksskript:
 | `/etc/init.d/sendspin-radio.sh` | Startskript (Netzwerk, Mischer, Neustart bei Absturz) |
 | `/etc/sendspin-url`, `-name`, `-titel` | Einstellungen |
 | `/etc/sendspin-ha` | Home Assistant (nur mit `-H`/`-w`) |
+| `/etc/sendspin-buttons` | optionaler Tastenfilter, eine Zeile `name=0\|1` pro Taste; wird von der HA-Integration geschrieben |
+| `/etc/sendspin-log` | optionales Diagnose-Logging, eine Zeile `keys=0\|1` und/oder `ha=0\|1`; standardmäßig aus |
 | `/etc/sendspin-mixer.sh` | Audio-Mischer wie in der Originaloberfläche |
 | `/etc/network/wpa_action` | ersetzt das Werksskript; behebt einen Boot-Wettlauf WLAN/DHCP (siehe Fehlersuche) |
 | `/etc/network/interfaces` | aktiviert Kabel und WLAN gleichzeitig (die Werkseinrichtung startet automatisch nur die gewählte Verbindung) |
@@ -168,6 +172,47 @@ Sync-Gruppe auf oder wieder heraus.
 Zur Auswahl stehen alle Radiosender und die favorisierten Playlisten. `RADIO` muss genau dem Namen
 entsprechen, der bei `install.sh -n` angegeben wurde; wird ein Radio umbenannt, `/etc/sendspin-name`
 anpassen und die Entitäten in Home Assistant entsprechend umbenennen.
+
+## Home Assistant: Tasten-Events
+
+Mit konfigurierter `/etc/sendspin-ha` kann die Firmware jede physische Taste an Home Assistant melden. Die
+zugehörige [ha-squeezebox-sendspin](https://github.com/olafkenfenheuer/ha-squeezebox-sendspin)-Integration
+bietet unter **Tastendrücke an Home Assistant senden** eine Checkbox pro Taste, schreibt
+`/etc/sendspin-buttons` und startet den Client neu. Die Datei enthält eine Zeile `name=0|1` pro Taste und
+wird beim Clientstart gelesen.
+
+Die 19 konfigurierbaren Tasten sind `home`, `back`, `play`, `playpause` (die separate Pause-Taste), `next`,
+`previous`, `mute`, `power`, `wheel_press`, `volume_up`, `volume_down`, `preset_1` bis `preset_6`, `plus` und
+`glocke`. Der technische `status`-Bericht wird immer gesendet. Ohne Datei oder Eintrag bleiben Presets, Plus
+und Glocke aus Kompatibilitätsgründen aktiv; die übrigen Tasten sind standardmäßig aus. Ein explizites
+`name=0` deaktiviert die Taste immer. Bei Preset, Plus oder Glocke stoppt die Deaktivierung auch die
+bisherige HA-Funktion, weil kein Webhook mehr gesendet wird.
+
+Die HA-Integration wandelt jede aktivierte Taste in ein `squeezebox_sendspin_button`-Event mit `name`,
+`entry_id`, `button`, `device_id` und `mac` um. Die Firmware selbst sendet nur die JSON-Webhook-Felder
+`radio` und `button`; das Eventformat für Automationen legt sie nicht fest.
+
+### Diagnose-Logging (optional)
+
+Die Diagnose-Ausgaben sind **standardmäßig aus**, damit das Radioprotokoll klein bleibt. Zum Einschalten
+auf dem Radio die Datei `/etc/sendspin-log` mit einer Einstellung pro Zeile anlegen:
+
+    keys=1    # jede rohe Taste loggen (KEY dev=... type=... code=... value=...)
+    ha=1      # Versand und HTTP-Ergebnis der Home-Assistant-Webhooks loggen
+
+Beide Einstellungen sind optional und standardmäßig `0` (aus). Die Datei wird einmal beim Clientstart
+gelesen; nach einer Änderung den Client neu starten (`killall sendspin-radio`). Ohne die Datei werden
+keine `KEY`- oder `HA`-Diagnosezeilen geschrieben; die bisherigen Sendspin-Bibliothekslogs und
+Display-Fehlermeldungen bleiben unverändert.
+
+Beispiel zum Einschalten beider Ausgaben bei der Fehlersuche:
+
+    printf 'keys=1\nha=1\n' > /etc/sendspin-log
+    killall sendspin-radio
+    tail -f /var/log/sendspin.log
+
+Tasten-Events, Dokumentation und Tests wurden mit **Mistral Vibe** vorbereitet und an einem Squeezebox
+Radio mit Home Assistant geprüft.
 
 ## Entfernen und Notfälle
 * **Sauber entfernen:** `./install.sh -u IP-DES-RADIOS`

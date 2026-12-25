@@ -29,6 +29,7 @@ the radio wakes the display even when HA switched it off.
 * [Controls](#controls)
 * [Music Assistant](#music-assistant)
 * [Home Assistant: presets](#home-assistant-presets)
+* [Home Assistant: button events](#home-assistant-button-events)
 * [Uninstall and recovery](#uninstall-and-recovery)
 * [Troubleshooting](#troubleshooting)
 * [Internals](#internals)
@@ -42,6 +43,7 @@ the radio wakes the display even when HA switched it off.
 * Brightness follows the light sensor, or set to a fixed level
 * Menu: network status, Wi-Fi scan and password entry, brightness, reboot, original interface
 * With Home Assistant: own presets 1-6 per radio, the Plus button adds the radio to a group
+* Configurable webhooks for all 19 physical buttons as automation triggers
 * Starts on power-up; if the program keeps crashing, the original interface comes back
 
 ## Requirements
@@ -89,7 +91,7 @@ ARMv5, about 1.5 MB). Nothing is installed system-wide.
 | `-n` | player name in Music Assistant | `Radio` |
 | `-l` | display language: `de`, `en`, `fr`, `es`, `nl` (also selectable in the menu) | `en` |
 | `-t` | heading in the top left corner of the display | `Sendspin` |
-| `-H`, `-w` | IP of Home Assistant and webhook ID (only for presets and the Plus button; choose any ID) | |
+| `-H`, `-w` | IP of Home Assistant and webhook ID (presets, button events and display control; choose any ID) | |
 | `-u` | remove everything again | |
 
 Example for a second device:
@@ -107,6 +109,8 @@ adds new files, and replaces one factory script:
 | `/etc/init.d/sendspin-radio.sh` | launcher (network, mixer, restart after a crash) |
 | `/etc/sendspin-url`, `-name`, `-titel` | settings |
 | `/etc/sendspin-ha` | Home Assistant (only with `-H`/`-w`) |
+| `/etc/sendspin-buttons` | optional button filter, one `name=0\|1` per line; written by the HA integration |
+| `/etc/sendspin-log` | optional debug logging, one `keys=0\|1` and/or `ha=0\|1` per line; off by default |
 | `/etc/sendspin-mixer.sh` | audio mixer settings as used by the original interface |
 | `/etc/network/wpa_action` | replaces the factory script; fixes a boot-time Wi-Fi/DHCP race (see Troubleshooting) |
 | `/etc/network/interfaces` | enables cable and Wi-Fi together (factory setup only auto-starts whichever one you chose) |
@@ -168,6 +172,46 @@ this sync group or removes it.
 All radio stations and your favourite playlists are offered. `RADIO` has to match the name given to
 `install.sh -n` exactly; if you rename a radio, adjust `/etc/sendspin-name` and rename the entities in
 Home Assistant accordingly.
+
+## Home Assistant: button events
+
+With `/etc/sendspin-ha` configured, the firmware can report every physical button to Home Assistant. The
+companion [ha-squeezebox-sendspin](https://github.com/olafkenfenheuer/ha-squeezebox-sendspin) integration
+provides a checkbox for each button under **Button presses to send to Home Assistant**, writes
+`/etc/sendspin-buttons` and restarts the client. The file contains one `name=0|1` entry per line and is read
+at client startup.
+
+The 19 configurable buttons are `home`, `back`, `play`, `playpause` (the separate pause button), `next`,
+`previous`, `mute`, `power`, `wheel_press`, `volume_up`, `volume_down`, `preset_1` through `preset_6`, `plus`
+and `glocke`. The technical `status` report is always sent. Without a file or entry, presets, plus and bell
+remain enabled for backwards compatibility; the other buttons default to off. An explicit `name=0` always
+disables that button. Disabling a preset, plus or bell also disables its existing HA function because no
+webhook is sent.
+
+The HA integration turns each enabled button into a `squeezebox_sendspin_button` event containing `name`,
+`entry_id`, `button`, `device_id` and `mac`. The firmware itself only sends the JSON webhook fields `radio`
+and `button`; it does not prescribe an automation event format.
+
+### Debug logging (opt-in)
+
+Diagnostic logging is **off by default** to keep the radio log small. To enable it, create
+`/etc/sendspin-log` on the radio with one setting per line:
+
+    keys=1    # log every raw key event (KEY dev=... type=... code=... value=...)
+    ha=1      # log Home Assistant webhook delivery attempts and HTTP results
+
+Both settings are optional and default to `0` (off). The file is read once at client startup, so restart
+the client after changing it (`killall sendspin-radio`). Without the file, no `KEY` or `HA` diagnostic
+lines are written; the existing Sendspin library logs and display error messages are unaffected.
+
+Example to enable both while troubleshooting:
+
+    printf 'keys=1\nha=1\n' > /etc/sendspin-log
+    killall sendspin-radio
+    tail -f /var/log/sendspin.log
+
+Button event handling, documentation and tests were prepared with **Mistral Vibe** and reviewed on a
+Squeezebox Radio with Home Assistant.
 
 ## Uninstall and recovery
 * **Remove cleanly:** `./install.sh -u RADIO-IP`
