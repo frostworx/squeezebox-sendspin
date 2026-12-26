@@ -159,7 +159,16 @@ class Menu {
 public:
     int brightness{0};  // 0 = automatisch, sonst Prozent
     int off_minutes{0};  // Display aus nach so vielen Minuten ohne Wiedergabe, 0 = nie
+    int clock_theme{0};  // 0 = klassisch, 1 = kompakt, 2 = Fokus
     static constexpr int OFF_MINUTES[5] = {0, 1, 5, 15, 60};
+    static constexpr int CLOCK_THEMES = 3;
+    static const char* clock_theme_name(int theme) {
+        switch (theme) {
+            case 1: return tr(T::THEME_COMPACT);
+            case 2: return tr(T::THEME_FOCUS);
+            default: return tr(T::THEME_CLASSIC);
+        }
+    }
     bool active() const { return page_ != Page::Off; }
     void open() { go(Page::Main); }
     void close() { page_ = Page::Off; }
@@ -194,11 +203,18 @@ public:
                     for (int i = 0; i < 5; i++)
                         if (OFF_MINUTES[i] == off_minutes) sel_ = i;
                 } else if (sel_ == 4) {
+                    go(Page::ClockTheme);
+                    sel_ = clock_theme;
+                } else if (sel_ == 5) {
                     go(Page::Language);
                     sel_ = lang;
-                } else if (sel_ == 5) go(Page::Info);
-                else if (sel_ == 6) go(Page::Reboot);
+                } else if (sel_ == 6) go(Page::Info);
+                else if (sel_ == 7) go(Page::Reboot);
                 else go(Page::Original);
+                break;
+            case Page::ClockTheme:
+                clock_theme = sel_;
+                go(Page::Main);
                 break;
             case Page::Language:
                 set_lang(sel_);
@@ -288,8 +304,12 @@ public:
         std::string title = tr(T::SETTINGS);
         std::vector<std::string> rows, info;
         switch (page_) {
-            case Page::Main: rows = {tr(T::NETWORK), tr(T::CHOOSE_WLAN), tr(T::BRIGHTNESS), tr(T::SCREEN_OFF), tr(T::LANGUAGE),
-                                     tr(T::INFO), tr(T::REBOOT), tr(T::ORIGINAL)}; break;
+            case Page::Main: rows = {tr(T::NETWORK), tr(T::CHOOSE_WLAN), tr(T::BRIGHTNESS), tr(T::SCREEN_OFF),
+                                     tr(T::CLOCK_THEME), tr(T::LANGUAGE), tr(T::INFO), tr(T::REBOOT), tr(T::ORIGINAL)}; break;
+            case Page::ClockTheme:
+                title = tr(T::CLOCK_THEME);
+                rows = {tr(T::THEME_CLASSIC), tr(T::THEME_COMPACT), tr(T::THEME_FOCUS)};
+                break;
             case Page::ScreenOff: title = tr(T::SCREEN_OFF); rows = {tr(T::NEVER), "1 min", "5 min", "15 min", "60 min"}; break;
             case Page::Language: title = tr(T::LANGUAGE); rows.assign(LANG_NAME, LANG_NAME + LANGS); break;
             case Page::Bright: title = tr(T::BRIGHTNESS); rows = {tr(T::AUTOMATIC), "25 %", "50 %", "75 %", "100 %"}; break;
@@ -382,7 +402,7 @@ public:
     }
 
 private:
-    enum class Page { Off, Main, Network, Networks, Password, Connecting, Bright, Info, Reboot, Original, Language, ScreenOff };
+    enum class Page { Off, Main, Network, Networks, Password, Connecting, Bright, ClockTheme, Info, Reboot, Original, Language, ScreenOff };
 
     static const std::string& chars() {
         static const std::string c =
@@ -397,7 +417,8 @@ private:
     }
     int count() const {
         switch (page_) {
-            case Page::Main: return 8;
+            case Page::Main: return 9;
+            case Page::ClockTheme: return CLOCK_THEMES;
             case Page::ScreenOff: return 5;
             case Page::Language: return LANGS;
             case Page::Bright: return 5;

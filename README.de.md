@@ -132,8 +132,15 @@ Radio weckt das Display auch dann, wenn HA es ausgeschaltet hat.
 
 **Sprachen:** Deutsch, Englisch, Französisch, Spanisch, Niederländisch.
 
-**Menü:** Netzwerk (WLAN-Name, IP-Adressen, Verbindung) · WLAN wählen · Helligkeit · Display aus (nie, 1, 5, 15, 60 Minuten ohne Wiedergabe; jede Taste weckt) · Sprache · Info ·
+**Menü:** Netzwerk (WLAN-Name, IP-Adressen, Verbindung) · WLAN wählen · Helligkeit · Display aus (nie, 1, 5, 15, 60 Minuten ohne Wiedergabe; jede Taste weckt) · Uhr-Design · Sprache · Info ·
 Neustart · Originaloberfläche (bis zum nächsten Neustart).
+
+**Uhr-Design:** Im Menü „Uhr-Design“ und in Home Assistant (Auswahl „<Radio> Uhr-Design“) sind drei
+Ansichten für die Uhr im Ruhezustand wählbar: **Klassisch** (bisherige große Uhr), **Kompakt** (Uhr mit
+Datum darüber/dezentem Titel) und **Fokus** (sehr große Uhr, Titel und Datum dezent). Die Wahl wird auf
+dem Radio in `/etc/.sendspin.uhr` gespeichert und überlebt einen Neustart; während der Wiedergabe bleibt
+die bisherige Anzeige unverändert. Per HTTP geht das auch direkt:
+`GET http://<radio>:8929/display?key=<webhook-id>&theme=0|1|2`.
 
 **Symbole oben rechts:** Netzwerkstecker = Kabel, Balken = WLAN-Signal; Akku mit Ladestand
 (farbig = lädt, rot = fast leer). Ohne Akku wird nichts angezeigt.

@@ -203,11 +203,13 @@ inline void notify_ha(const std::string& name, const std::string& button, const 
 }
 
 /// Schaltbefehle fuer das Display aus Home Assistant:
-/// GET http://RADIO:8929/display?key=WEBHOOK-ID&state=on|off[&level=1..100]  oder  &timeout=0|1|5|15|60
+/// GET http://RADIO:8929/display?key=WEBHOOK-ID&state=on|off[&level=1..100], &timeout=0|1|5|15|60
+/// oder &theme=0|1|2 (Uhr-Design: klassisch, kompakt, Fokus).
 struct DisplayCommand {
     std::atomic<int> state{0};  // 0 = nichts, 1 = an, 2 = aus
     std::atomic<int> level{0};  // Prozent, 0 = wie im Menue eingestellt
     std::atomic<int> timeout{-1};  // "Display aus" in Minuten, -1 = kein Befehl
+    std::atomic<int> clock_theme{-1};  // 0..2, -1 = kein Befehl
 };
 inline DisplayCommand display_command;
 
@@ -243,6 +245,10 @@ inline void serve_display() {
             if (query.compare(0, 8, "timeout=") == 0) {
                 const int m = atoi(query.c_str() + 8);
                 if (m == 0 || m == 1 || m == 5 || m == 15 || m == 60) display_command.timeout = m;
+                answer = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            } else if (query.compare(0, 6, "theme=") == 0) {
+                const int theme = atoi(query.c_str() + 6);
+                if (theme >= 0 && theme <= 2) display_command.clock_theme = theme;
                 answer = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
             } else if (query.compare(0, 6, "state=") == 0) {
                 const bool on = query.compare(6, 2, "on") == 0;

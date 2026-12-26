@@ -189,6 +189,13 @@ int main(int argc, char** argv) {
         fclose(f);
     }
     int saved_off = menu.off_minutes;
+    const std::string theme_file = FilePersistenceProvider::default_path(".sendspin.uhr");
+    if (FILE* f = fopen(theme_file.c_str(), "r")) {
+        if (fscanf(f, "%d", &menu.clock_theme) != 1) menu.clock_theme = 0;
+        fclose(f);
+    }
+    menu.clock_theme = std::clamp(menu.clock_theme, 0, radio::Menu::CLOCK_THEMES - 1);
+    int saved_theme = menu.clock_theme;
     int64_t last_active = now_ms();  // letzte Wiedergabe oder Bedienung
     bool dark = false;               // Display per Zeitablauf oder Home Assistant aus
     bool ha_off = false;             // von Home Assistant ausgeschaltet
@@ -397,6 +404,14 @@ int main(int argc, char** argv) {
 
         const int64_t t = now_ms();
         if (st.playing) last_active = t;
+        const int theme = radio::display_command.clock_theme.exchange(-1);
+        if (theme >= 0) {  // wie im Menue gewaehlt und dort persistent gespeichert
+            menu.clock_theme = theme;
+            st.dirty = true;
+            next_frame = 0;
+            next_report = 0;
+            reported.clear();
+        }
         const int timeout = radio::display_command.timeout.exchange(-1);
         if (timeout >= 0) {  // wie im Menue gewaehlt; die Zeit beginnt neu
             menu.off_minutes = timeout;
@@ -430,7 +445,8 @@ int main(int argc, char** argv) {
             next_report = t + 2000;
             const std::string ip = radio::own_ip();
             const bool on = !(st.off || dark);
-            const std::string now_state = ip + (on ? " on " : " off ") + std::to_string(ha_level) + " " + std::to_string(menu.off_minutes);
+            const std::string now_state = ip + (on ? " on " : " off ") + std::to_string(ha_level) + " " +
+                                          std::to_string(menu.off_minutes) + " " + std::to_string(menu.clock_theme);
             if (!ip.empty() && (now_state != reported || t >= next_repeat || !report_ok->load())) {
                 reported = now_state;
                 next_repeat = t + 300000;
@@ -438,6 +454,7 @@ int main(int argc, char** argv) {
                 radio::notify_ha(name, "status", ",\"ip\":\"" + ip + "\",\"display\":\"" + (on ? "on" : "off") +
                                                      "\",\"level\":" + std::to_string(level) +
                                                      ",\"timeout\":" + std::to_string(menu.off_minutes) +
+                                                     ",\"theme\":" + std::to_string(menu.clock_theme) +
                                                      ",\"version\":\"" + fw_version + "\"",
                                   report_ok);
             }
@@ -471,6 +488,13 @@ int main(int argc, char** argv) {
                 fclose(f);
             }
         }
+        if (menu.clock_theme != saved_theme) {
+            saved_theme = menu.clock_theme;
+            if (FILE* f = fopen(theme_file.c_str(), "w")) {
+                fprintf(f, "%d\n", saved_theme);
+                fclose(f);
+            }
+        }
         if (display && menu.active()) {
             if (st.dirty || t >= next_frame) {
                 st.dirty = false;
@@ -487,19 +511,32 @@ int main(int argc, char** argv) {
         }
         if (display && (st.dirty || t >= next_frame)) {
             next_frame = t + 1000;
-            char clock[8] = "";
+            char clock[8] = "", date[16] = "";
             const time_t now = time(nullptr);
-            strftime(clock, sizeof(clock), "%H:%M", localtime(&now));
+            const tm* lt = localtime(&now);
+            strftime(clock, sizeof(clock), "%H:%M", lt);
+            strftime(date, sizeof(date), "%d.%m.%Y", lt);
             static std::string last_clock;
-            if (last_clock != clock) st.dirty = true;
-            last_clock = clock;
+            const std::string stamp = std::string(clock) + date;  // auch Datumswechsel neu zeichnen
+            if (last_clock != stamp) st.dirty = true;
+            last_clock = stamp;
             const bool idle = !st.playing && st.track.title.empty();
             if (st.dirty) {  // Text und Cover nur bei Aenderung neu zeichnen (teuer ohne FPU)
                 st.dirty = false;
                 screen.fill(0, 0, radio::W, radio::H, radio::BG);
                 if (idle) {
-                    screen.text(clock, 0, 60, radio::W, 1, 88, true, radio::WHITE, true);
-                    screen.text(title, 0, 170, radio::W, 1, 22, false, radio::GREY, true);
+                    if (menu.clock_theme == 1) {  // Kompakt: Uhr mit Datum, dezenter Titel
+                        screen.text(clock, 0, 46, radio::W, 1, 66, true, radio::WHITE, true);
+                        screen.text(date, 0, 124, radio::W, 1, 24, false, radio::ACCENT, true);
+                        screen.text(title, 0, 170, radio::W, 1, 20, false, radio::GREY, true);
+                    } else if (menu.clock_theme == 2) {  // Fokus: sehr grosse Uhr, Rest dezent
+                        screen.text(clock, 0, 40, radio::W, 1, 104, true, radio::WHITE, true);
+                        screen.text(title, 0, 168, radio::W, 1, 18, false, radio::GREY, true);
+                        screen.text(date, 0, 196, radio::W, 1, 18, false, radio::DARK, true);
+                    } else {  // Klassisch: bisheriges Layout
+                        screen.text(clock, 0, 60, radio::W, 1, 88, true, radio::WHITE, true);
+                        screen.text(title, 0, 170, radio::W, 1, 22, false, radio::GREY, true);
+                    }
                     radio::draw_battery(screen, battery, 284, 10);
                     radio::draw_link(screen, link, 214, 9);
                 } else {

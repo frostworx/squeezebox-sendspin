@@ -17,6 +17,10 @@ inline const char* const LANG_FILE = "/etc/sendspin-sprache";
     X(NETWORK, "Netzwerk", "Network", "Réseau", "Red", "Netwerk")                                                       \
     X(CHOOSE_WLAN, "WLAN wählen", "Choose Wi-Fi", "Choisir le Wi-Fi", "Elegir Wi-Fi", "Wifi kiezen")                    \
     X(BRIGHTNESS, "Helligkeit", "Brightness", "Luminosité", "Brillo", "Helderheid")                                     \
+    X(CLOCK_THEME, "Uhr-Design", "Clock theme", "Thème de l'horloge", "Tema del reloj", "Klokthema")                  \
+    X(THEME_CLASSIC, "Klassisch", "Classic", "Classique", "Clásico", "Klassiek")                                       \
+    X(THEME_COMPACT, "Kompakt", "Compact", "Compact", "Compacto", "Compact")                                           \
+    X(THEME_FOCUS, "Fokus", "Focus", "Focus", "Enfoque", "Focus")                                                      \
     X(SCREEN_OFF, "Display aus", "Screen off", "Écran éteint", "Apagar pantalla", "Scherm uit")                          \
     X(NEVER, "Nie", "Never", "Jamais", "Nunca", "Nooit")                                                                \
     X(LANGUAGE, "Sprache", "Language", "Langue", "Idioma", "Taal")                                                      \
