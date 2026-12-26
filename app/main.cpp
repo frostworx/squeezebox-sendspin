@@ -205,6 +205,7 @@ int main(int argc, char** argv) {
     radio::ha.load(url);
     radio::button_filter.load();
     radio::debug_log.load();
+    light.trace = radio::debug_log.light;
     radio::load_lang();
     radio::serve_display();
     int64_t next_frame = 0, next_connect = now_ms() + 10000, next_clock = 0;

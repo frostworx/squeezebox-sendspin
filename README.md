@@ -40,7 +40,8 @@ the radio wakes the display even when HA switched it off.
 * Display: cover art, title, artist, album, progress, clock, battery level, network icon, mute badge,
   shuffle and repeat icons
 * Shuffle and repeat can be toggled on the device (press the large wheel)
-* Brightness follows the light sensor, or set to a fixed level
+* Brightness follows the light sensor, or set to a fixed level (the sensor reports darkness with high,
+  logarithmic values; the curve is matched to that, so the display stays dark in a dark room)
 * Menu: network status, Wi-Fi scan and password entry, brightness, reboot, original interface
 * With Home Assistant: own presets 1-6 per radio, the Plus button adds the radio to a group
 * Configurable webhooks for all 19 physical buttons as automation triggers
@@ -110,7 +111,7 @@ adds new files, and replaces one factory script:
 | `/etc/sendspin-url`, `-name`, `-titel` | settings |
 | `/etc/sendspin-ha` | Home Assistant (only with `-H`/`-w`) |
 | `/etc/sendspin-buttons` | optional button filter, one `name=0\|1` per line; written by the HA integration |
-| `/etc/sendspin-log` | optional debug logging, one `keys=0\|1` and/or `ha=0\|1` per line; off by default |
+| `/etc/sendspin-log` | optional debug logging, one `keys=0\|1`, `ha=0\|1` and/or `light=0\|1` per line; off by default |
 | `/etc/sendspin-mixer.sh` | audio mixer settings as used by the original interface |
 | `/etc/network/wpa_action` | replaces the factory script; fixes a boot-time Wi-Fi/DHCP race (see Troubleshooting) |
 | `/etc/network/interfaces` | enables cable and Wi-Fi together (factory setup only auto-starts whichever one you chose) |
@@ -199,14 +200,15 @@ Diagnostic logging is **off by default** to keep the radio log small. To enable 
 
     keys=1    # log every raw key event (KEY dev=... type=... code=... value=...)
     ha=1      # log Home Assistant webhook delivery attempts and HTTP results
+    light=1   # log light sensor value and target brightness of the automatic display backlight
 
-Both settings are optional and default to `0` (off). The file is read once at client startup, so restart
-the client after changing it (`killall sendspin-radio`). Without the file, no `KEY` or `HA` diagnostic
-lines are written; the existing Sendspin library logs and display error messages are unaffected.
+All settings are optional and default to `0` (off). The file is read once at client startup, so restart
+the client after changing it (`killall sendspin-radio`). Without the file, no `KEY`, `HA` or `LIGHT`
+diagnostic lines are written; the existing Sendspin library logs and display error messages are unaffected.
 
-Example to enable both while troubleshooting:
+Example to enable all of them while troubleshooting:
 
-    printf 'keys=1\nha=1\n' > /etc/sendspin-log
+    printf 'keys=1\nha=1\nlight=1\n' > /etc/sendspin-log
     killall sendspin-radio
     tail -f /var/log/sendspin.log
 

@@ -46,11 +46,13 @@ struct Ha {
 inline Ha ha;
 
 /// Optionale Diagnoseausgaben; ohne /etc/sendspin-log bleibt das Radiolog schlank.
-/// Format: "keys=1" und/oder "ha=1", je eine Zeile. Wird beim Clientstart gelesen.
+/// Format: "keys=1", "ha=1" und/oder "light=1", je eine Zeile. Wird beim Clientstart gelesen.
+/// Fehlende Datei/Einträge bedeuten 0. "keys" steuert rohe KEY-Zeilen, "ha" die Webhook-
+/// Diagnosen, "light" Sensorwert und Zielhelligkeit der automatischen Displayhelligkeit.
 struct DebugLog {
-    bool keys{false}, ha{false};
+    bool keys{false}, ha{false}, light{false};
     void load() {
-        keys = ha = false;
+        keys = ha = light = false;
         if (FILE* f = fopen("/etc/sendspin-log", "r")) {
             char line[128];
             while (fgets(line, sizeof(line), f)) {
@@ -59,6 +61,7 @@ struct DebugLog {
                 if (sscanf(line, "%63[^=]=%d", name, &val) != 2) continue;
                 if (strcmp(name, "keys") == 0) keys = val != 0;
                 else if (strcmp(name, "ha") == 0) ha = val != 0;
+                else if (strcmp(name, "light") == 0) light = val != 0;
             }
             fclose(f);
         }

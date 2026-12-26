@@ -33,7 +33,8 @@ C++-Programm ersetzt, mit Anzeige, Tasten, Drehrädern und Menü.
 * Display: Cover, Titel, Interpret, Album, Fortschritt, Uhr, Akkustand, Netz-Symbol, Stumm-Hinweis,
   Symbole für Zufall und Wiederholen
 * Zufall und Wiederholen am Gerät umschaltbar (großes Rad drücken)
-* Helligkeit automatisch nach Lichtsensor oder fest
+* Helligkeit automatisch nach Lichtsensor oder fest (der Sensor meldet dunkel mit hohen,
+  logarithmischen Werten; die Kennlinie ist darauf abgestimmt, bei Dunkelheit bleibt das Display dunkel)
 * Menü: Netzwerkstatus, WLAN suchen und Passwort eingeben, Helligkeit, Neustart, Originaloberfläche
 * Mit Home Assistant: eigene Presets 1–6 je Radio, Plus-Taste fügt das Radio einer Gruppe hinzu
 * Konfigurierbare Webhooks für alle 19 physischen Tasten als Automation-Trigger
@@ -103,7 +104,7 @@ und ersetzt ein Werksskript:
 | `/etc/sendspin-url`, `-name`, `-titel` | Einstellungen |
 | `/etc/sendspin-ha` | Home Assistant (nur mit `-H`/`-w`) |
 | `/etc/sendspin-buttons` | optionaler Tastenfilter, eine Zeile `name=0\|1` pro Taste; wird von der HA-Integration geschrieben |
-| `/etc/sendspin-log` | optionales Diagnose-Logging, eine Zeile `keys=0\|1` und/oder `ha=0\|1`; standardmäßig aus |
+| `/etc/sendspin-log` | optionales Diagnose-Logging, eine Zeile `keys=0\|1`, `ha=0\|1` und/oder `light=0\|1`; standardmäßig aus |
 | `/etc/sendspin-mixer.sh` | Audio-Mischer wie in der Originaloberfläche |
 | `/etc/network/wpa_action` | ersetzt das Werksskript; behebt einen Boot-Wettlauf WLAN/DHCP (siehe Fehlersuche) |
 | `/etc/network/interfaces` | aktiviert Kabel und WLAN gleichzeitig (die Werkseinrichtung startet automatisch nur die gewählte Verbindung) |
@@ -199,15 +200,16 @@ auf dem Radio die Datei `/etc/sendspin-log` mit einer Einstellung pro Zeile anle
 
     keys=1    # jede rohe Taste loggen (KEY dev=... type=... code=... value=...)
     ha=1      # Versand und HTTP-Ergebnis der Home-Assistant-Webhooks loggen
+    light=1   # Lichtsensorwert und Zielhelligkeit der automatischen Displayhelligkeit loggen
 
-Beide Einstellungen sind optional und standardmäßig `0` (aus). Die Datei wird einmal beim Clientstart
+Alle Einstellungen sind optional und standardmäßig `0` (aus). Die Datei wird einmal beim Clientstart
 gelesen; nach einer Änderung den Client neu starten (`killall sendspin-radio`). Ohne die Datei werden
-keine `KEY`- oder `HA`-Diagnosezeilen geschrieben; die bisherigen Sendspin-Bibliothekslogs und
+keine `KEY`-, `HA`- oder `LIGHT`-Diagnosezeilen geschrieben; die bisherigen Sendspin-Bibliothekslogs und
 Display-Fehlermeldungen bleiben unverändert.
 
-Beispiel zum Einschalten beider Ausgaben bei der Fehlersuche:
+Beispiel zum Einschalten aller Ausgaben bei der Fehlersuche:
 
-    printf 'keys=1\nha=1\n' > /etc/sendspin-log
+    printf 'keys=1\nha=1\nlight=1\n' > /etc/sendspin-log
     killall sendspin-radio
     tail -f /var/log/sendspin.log
 

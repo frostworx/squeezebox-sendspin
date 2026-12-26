@@ -206,8 +206,14 @@ private:
 };
 
 /// Helligkeit folgt dem Lichtsensor, in kleinen Schritten (alle 200 ms aufrufen).
+/// Der Sensor (msp430, /sys/bus/i2c/devices/1-0010/ambient) ist invertiert und logarithmisch:
+/// stockdunkel liefert 100000, relativ dunkler Raum einige Tausend, normales Zimmerlicht
+/// um 120, helles Zimmer um 24 (am Radio .58 gemessen). Die Kennlinie bildet deshalb
+/// log10(100000/ambient) auf 10..255 ab, mit Gamma 2, damit es bei Dunkelheit wirklich
+/// dunkel bleibt. Bei fixed > 0 gilt stattdessen der feste Prozentwert (Menue/Home Assistant).
 class Backlight {
 public:
+    bool trace{false};  // Diagnose: Sensorwert und Zielhelligkeit loggen (aus /etc/sendspin-log)
     bool is_off() const { return now_ == 0; }
     int percent() const { return now_ < 0 ? 0 : (now_ * 100 + 127) / 255; }
     void step(bool off, int fixed = 0) {
@@ -225,10 +231,14 @@ public:
         if (!f) return;
         const bool ok = fscanf(f, "%d", &ambient) == 1;
         fclose(f);
-        if (!ok) return;
+        if (!ok || ambient <= 0) return;
         smooth_ = smooth_ < 0 ? ambient : (smooth_ * 7 + ambient) / 8;
-        // dunkel 12, Zimmerlicht ~70, ab 400 volle Helligkeit
-        const int target = 12 + int(243 * std::sqrt(std::min(smooth_, 400) / 400.0f));
+        // log10(100000/ambient): 0 = stockdunkel, ~2.9 = Zimmerlicht, ~3.6 = hell;
+        // 3.7 entspricht ambient 20 und darueber bleibt es volle Helligkeit.
+        const float l = std::log10(100000.0f / smooth_);
+        const float t = std::clamp(l / 3.7f, 0.0f, 1.0f);
+        const int target = 10 + int(245 * t * t + 0.5f);  // Gamma 2: dunkler Bereich bleibt flach
+        if (trace) fprintf(stderr, "LIGHT ambient=%d smooth=%d target=%d now=%d\n", ambient, smooth_, target, now_);
         if (now_ < 0) now_ = target;
         if (target == now_) return;
         now_ = now_ == 0 ? target : now_ + std::clamp(target - now_, -4, 4);
