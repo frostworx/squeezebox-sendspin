@@ -285,8 +285,6 @@ public:
 
     void draw(Screen& sc, const Battery& bat, const Link& link, const std::string& name, bool server) {
         sc.fill(0, 0, W, H, BG);
-        draw_battery(sc, bat, 288, 8);
-        draw_link(sc, link, 218, 7);
         std::string title = tr(T::SETTINGS);
         std::vector<std::string> rows, info;
         switch (page_) {
@@ -326,25 +324,60 @@ public:
                 break;
             default: break;
         }
-        sc.text(title, 10, 4, 220, 1, 21, true, ACCENT);
-        int y = 36;
-        for (auto& s : info) y = sc.text(s, 10, y, W - 20, 2, 18, false, WHITE) + 8;
-        const int first = std::max(0, std::min(sel_ - 3, int(rows.size()) - 7));
-        for (int i = first; i < int(rows.size()) && i < first + 7; i++, y += 28) {
-            if (i == sel_) sc.fill(4, y - 2, W - 8, 27, DARK);
-            sc.text(rows[i], 12, y, W - 24, 1, 20, false, i == sel_ ? WHITE : GREY);
+        // Ruhiger Kopfbereich mit Trennlinie; Statusicons bleiben rechts oben.
+        sc.fill(0, 0, W, 32, rgb(20, 28, 34));
+        sc.fill(0, 32, W, 1, rgb(35, 75, 78));
+        sc.text(title, 12, 5, 196, 1, 21, true, ACCENT);
+        draw_battery(sc, bat, 288, 10);
+        draw_link(sc, link, 222, 9);
+        int y = 42;
+        if (!info.empty()) {  // Informationsseiten als einzelne Karten statt Textblock
+            for (auto& s : info) {
+                const int lines = s.size() > 38 ? 2 : 1;
+                const int h = lines == 2 ? 48 : 32;
+                sc.fill(8, y - 4, W - 16, h, rgb(20, 25, 32));
+                sc.rect(8, y - 4, W - 16, h, rgb(38, 46, 56));
+                y = sc.text(s, 18, y + 2, W - 36, lines, 17, false, WHITE) + 10;
+            }
+            y += 2;
+        }
+        if (!rows.empty()) {
+            const int visible = std::max(1, std::min(6, (H - 12 - y) / 30));
+            const int first = std::max(0, std::min(sel_ - visible + 1, int(rows.size()) - visible));
+            for (int i = first; i < int(rows.size()) && i < first + visible; i++, y += 30) {
+                const bool selected = i == sel_;
+                if (selected) {  // Karte plus Akzentbalken: Auswahl auch bei wenig Licht erkennbar
+                    sc.fill(8, y - 3, W - 16, 27, rgb(25, 55, 58));
+                    sc.rect(8, y - 3, W - 16, 27, ACCENT);
+                    sc.fill(8, y - 3, 4, 27, ACCENT);
+                } else {
+                    sc.fill(8, y - 3, W - 16, 27, rgb(18, 23, 30));
+                }
+                sc.text(rows[i], 20, y + 1, W - 36, 1, 19, selected, selected ? WHITE : GREY);
+            }
+            if (int(rows.size()) > visible) {  // dezente Bildlaufanzeige am rechten Rand
+                const int track_y = 42, track_h = H - 50;
+                sc.fill(W - 4, track_y, 2, track_h, DARK);
+                const int bar_h = std::max(12, track_h * visible / int(rows.size()));
+                const int bar_y = track_y + (track_h - bar_h) * first / std::max(1, int(rows.size()) - visible);
+                sc.fill(W - 4, bar_y, 2, bar_h, ACCENT);
+            }
         }
         if (page_ == Page::Password) {
             const int n = int(chars().size());
-            sc.text(tr(T::PASSWORD_HINT), 10, 44, W - 20, 1, 17, false, GREY);
-            sc.text(pass_ + "_", 10, 70, W - 20, 2, 22, false, WHITE);
+            sc.fill(8, 40, W - 16, 66, rgb(18, 23, 30));
+            sc.rect(8, 40, W - 16, 66, rgb(38, 46, 56));
+            sc.text(tr(T::PASSWORD_HINT), 18, 46, W - 36, 1, 16, false, GREY);
+            sc.text(pass_ + "_", 18, 72, W - 36, 2, 22, false, WHITE);
             const std::string pick = sel_ < n ? (chars()[sel_] == ' ' ? std::string(tr(T::SPACE))
                                                                        : std::string(1, chars()[sel_]))
                                      : std::string(tr(sel_ == n ? T::CONNECT : T::DELETE));
-            sc.fill(60, 136, 200, 62, DARK);
-            sc.text(pick, 60, sel_ < n && chars()[sel_] != ' ' ? 140 : 154, 200, 1,
+            sc.fill(60, 122, 200, 62, rgb(25, 55, 58));
+            sc.rect(60, 122, 200, 62, ACCENT);
+            sc.text(pick, 60, sel_ < n && chars()[sel_] != ' ' ? 126 : 140, 200, 1,
                     sel_ < n && chars()[sel_] != ' ' ? 48 : 26, true, WHITE, true);
-            sc.text(tr(T::WHEEL_HINT), 0, 214, W, 1, 15, false, GREY, true);
+            sc.fill(0, 196, W, 1, rgb(35, 75, 78));
+            sc.text(tr(T::WHEEL_HINT), 0, 207, W, 1, 15, false, GREY, true);
         }
     }
 

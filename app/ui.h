@@ -81,6 +81,12 @@ public:
         for (int j = std::max(y, 0); j < std::min(y + h, H); j++)
             for (int i = std::max(x, 0); i < std::min(x + w, W); i++) px_[j * W + i] = c;
     }
+    void rect(int x, int y, int w, int h, uint16_t c) {
+        fill(x, y, w, 1, c);
+        fill(x, y + h - 1, w, 1, c);
+        fill(x, y, 1, h, c);
+        fill(x + w - 1, y, 1, h, c);
+    }
     void image(int x, int y, const std::vector<uint16_t>& img) {
         for (int j = 0; j < COVER; j++) std::memcpy(&px_[(y + j) * W + x], &img[j * COVER], COVER * 2);
     }
