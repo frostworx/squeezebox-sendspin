@@ -203,13 +203,15 @@ inline void notify_ha(const std::string& name, const std::string& button, const 
 }
 
 /// Schaltbefehle fuer das Display aus Home Assistant:
-/// GET http://RADIO:8929/display?key=WEBHOOK-ID&state=on|off[&level=1..100], &timeout=0|1|5|15|60
-/// oder &theme=0|1|2 (Uhr-Design: klassisch, kompakt, Fokus).
+/// GET http://RADIO:8929/display?key=WEBHOOK-ID&state=on|off[&level=1..100], &timeout=0|1|5|15|60,
+/// &theme=0|1|2|3 (Uhr-Design: klassisch, kompakt, Fokus, Fat), &rgb=RRR,GGG,BBB (freie Uhrfarbe)
+/// oder &color_default=1 (Standard: weisse Uhr mit tuerkisen Akzenten).
 struct DisplayCommand {
     std::atomic<int> state{0};  // 0 = nichts, 1 = an, 2 = aus
     std::atomic<int> level{0};  // Prozent, 0 = wie im Menue eingestellt
     std::atomic<int> timeout{-1};  // "Display aus" in Minuten, -1 = kein Befehl
-    std::atomic<int> clock_theme{-1};  // 0..2, -1 = kein Befehl
+    std::atomic<int> clock_theme{-1};  // 0..3, -1 = kein Befehl
+    std::atomic<int> clock_rgb{-1};  // 0xRRGGBB = Farbe, -2 = Standard, -1 = kein Befehl
 };
 inline DisplayCommand display_command;
 
@@ -241,14 +243,26 @@ inline void serve_display() {
             const bool got = recv(c, buf, sizeof(buf) - 1, 0) > 0;
             const std::string line(buf, strcspn(buf, "\r\n"));
             const char* answer = "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
-            const std::string query = got && line.compare(0, wanted.size(), wanted) == 0 ? line.substr(wanted.size()) : "";
+            const std::string query = got && line.compare(0, wanted.size(), wanted) == 0
+                                          ? line.substr(wanted.size(), line.find(' ', wanted.size()) - wanted.size())
+                                          : "";
             if (query.compare(0, 8, "timeout=") == 0) {
                 const int m = atoi(query.c_str() + 8);
                 if (m == 0 || m == 1 || m == 5 || m == 15 || m == 60) display_command.timeout = m;
                 answer = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
             } else if (query.compare(0, 6, "theme=") == 0) {
                 const int theme = atoi(query.c_str() + 6);
-                if (theme >= 0 && theme <= 2) display_command.clock_theme = theme;
+                if (theme >= 0 && theme <= 3) display_command.clock_theme = theme;
+                answer = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            } else if (query.compare(0, 4, "rgb=") == 0) {
+                int r, g, b;
+                char tail;
+                if (sscanf(query.c_str() + 4, "%d,%d,%d%c", &r, &g, &b, &tail) == 3 && r >= 0 && r <= 255 &&
+                    g >= 0 && g <= 255 && b >= 0 && b <= 255)
+                    display_command.clock_rgb = (r << 16) | (g << 8) | b;
+                answer = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            } else if (query.compare(0, 14, "color_default=") == 0) {
+                if (atoi(query.c_str() + 14) == 1) display_command.clock_rgb = -2;
                 answer = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
             } else if (query.compare(0, 6, "state=") == 0) {
                 const bool on = query.compare(6, 2, "on") == 0;

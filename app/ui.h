@@ -90,6 +90,17 @@ public:
     void image(int x, int y, const std::vector<uint16_t>& img) {
         for (int j = 0; j < COVER; j++) std::memcpy(&px_[(y + j) * W + x], &img[j * COVER], COVER * 2);
     }
+    /// Breite einer einzelnen Zeile ohne Umbruch; fuer die bildschirmfuellende Fat-Uhr.
+    int text_width(const std::string& s, int size, bool bold) const {
+        const stbtt_fontinfo* f = bold ? &bold_.info_ : &regular_.info_;
+        const float sc = stbtt_ScaleForPixelHeight(f, float(size));
+        int width = 0, advance, left;
+        for (int c : decode(s)) {
+            stbtt_GetCodepointHMetrics(f, c, &advance, &left);
+            width += int(advance * sc + 0.5f);
+        }
+        return width;
+    }
     /// Zeichnet UTF-8-Text mit Umbruch in hoechstens `lines` Zeilen, liefert das neue y.
     int text(const std::string& s, int x, int y, int maxw, int lines, int size, bool bold,
              uint16_t color, bool center = false) {
@@ -137,6 +148,24 @@ public:
             y += size + 2;
         }
         return y;
+    }
+    /// Eine Zeile ohne Umbruch oder Ellipse zeichnen; bei center bezieht sich x auf die Bildschirmmitte.
+    void text_line(const std::string& s, int x, int y, int size, bool bold, uint16_t color, bool center = false) {
+        const stbtt_fontinfo* f = bold ? &bold_.info_ : &regular_.info_;
+        const float sc = stbtt_ScaleForPixelHeight(f, float(size));
+        int asc, desc, gap;
+        stbtt_GetFontVMetrics(f, &asc, &desc, &gap);
+        int cx = x - (center ? text_width(s, size, bold) / 2 : 0);
+        const int base = y + int(asc * sc);
+        for (int c : decode(s)) {
+            int advance, left, w, h, ox, oy;
+            stbtt_GetCodepointHMetrics(f, c, &advance, &left);
+            unsigned char* g = stbtt_GetCodepointBitmap(f, 0, sc, c, &w, &h, &ox, &oy);
+            for (int j = 0; g && j < h; j++)
+                for (int i = 0; i < w; i++) blend(cx + ox + i, base + oy + j, color, g[j * w + i]);
+            if (g) stbtt_FreeBitmap(g, nullptr);
+            cx += int(advance * sc + 0.5f);
+        }
     }
     std::vector<uint16_t> save() const { return px_; }
     void restore(const std::vector<uint16_t>& s) { px_ = s; }

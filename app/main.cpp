@@ -196,6 +196,22 @@ int main(int argc, char** argv) {
     }
     menu.clock_theme = std::clamp(menu.clock_theme, 0, radio::Menu::CLOCK_THEMES - 1);
     int saved_theme = menu.clock_theme;
+    const std::string color_file = FilePersistenceProvider::default_path(".sendspin.farbe");
+    if (FILE* f = fopen(color_file.c_str(), "r")) {
+        int standard = 1, red = 240, green = 240, blue = 240;
+        if (fscanf(f, "%d %d %d %d", &standard, &red, &green, &blue) == 4) {
+            menu.clock_color_default = standard != 0;
+            menu.clock_rgb[0] = std::clamp(red, 0, 255);
+            menu.clock_rgb[1] = std::clamp(green, 0, 255);
+            menu.clock_rgb[2] = std::clamp(blue, 0, 255);
+        }
+        fclose(f);
+    }
+    const auto color_state = [&] {
+        return std::to_string(menu.clock_color_default ? 1 : 0) + " " + std::to_string(menu.clock_rgb[0]) + " " +
+               std::to_string(menu.clock_rgb[1]) + " " + std::to_string(menu.clock_rgb[2]);
+    };
+    std::string saved_color = color_state();
     int64_t last_active = now_ms();  // letzte Wiedergabe oder Bedienung
     bool dark = false;               // Display per Zeitablauf oder Home Assistant aus
     bool ha_off = false;             // von Home Assistant ausgeschaltet
@@ -412,6 +428,19 @@ int main(int argc, char** argv) {
             next_report = 0;
             reported.clear();
         }
+        const int color = radio::display_command.clock_rgb.exchange(-1);
+        if (color != -1) {
+            if (color >= 0) {
+                menu.clock_rgb[0] = color >> 16 & 255;
+                menu.clock_rgb[1] = color >> 8 & 255;
+                menu.clock_rgb[2] = color & 255;
+            }
+            menu.clock_color_default = color == -2;
+            st.dirty = true;
+            next_frame = 0;
+            next_report = 0;
+            reported.clear();
+        }
         const int timeout = radio::display_command.timeout.exchange(-1);
         if (timeout >= 0) {  // wie im Menue gewaehlt; die Zeit beginnt neu
             menu.off_minutes = timeout;
@@ -446,7 +475,8 @@ int main(int argc, char** argv) {
             const std::string ip = radio::own_ip();
             const bool on = !(st.off || dark);
             const std::string now_state = ip + (on ? " on " : " off ") + std::to_string(ha_level) + " " +
-                                          std::to_string(menu.off_minutes) + " " + std::to_string(menu.clock_theme);
+                                          std::to_string(menu.off_minutes) + " " + std::to_string(menu.clock_theme) +
+                                          " " + color_state();
             if (!ip.empty() && (now_state != reported || t >= next_repeat || !report_ok->load())) {
                 reported = now_state;
                 next_repeat = t + 300000;
@@ -455,6 +485,10 @@ int main(int argc, char** argv) {
                                                      "\",\"level\":" + std::to_string(level) +
                                                      ",\"timeout\":" + std::to_string(menu.off_minutes) +
                                                      ",\"theme\":" + std::to_string(menu.clock_theme) +
+                                                     ",\"color_default\":" + (menu.clock_color_default ? "true" : "false") +
+                                                     ",\"color\":[" + std::to_string(menu.clock_rgb[0]) + "," +
+                                                     std::to_string(menu.clock_rgb[1]) + "," +
+                                                     std::to_string(menu.clock_rgb[2]) + "]" +
                                                      ",\"version\":\"" + fw_version + "\"",
                                   report_ok);
             }
@@ -495,6 +529,13 @@ int main(int argc, char** argv) {
                 fclose(f);
             }
         }
+        if (color_state() != saved_color) {
+            saved_color = color_state();
+            if (FILE* f = fopen(color_file.c_str(), "w")) {
+                fprintf(f, "%s\n", saved_color.c_str());
+                fclose(f);
+            }
+        }
         if (display && menu.active()) {
             if (st.dirty || t >= next_frame) {
                 st.dirty = false;
@@ -525,20 +566,29 @@ int main(int argc, char** argv) {
                 st.dirty = false;
                 screen.fill(0, 0, radio::W, radio::H, radio::BG);
                 if (idle) {
+                    const uint16_t accent = menu.clock_accent();
+                    const uint16_t foreground = menu.clock_foreground();
                     if (menu.clock_theme == 1) {  // Kompakt: Uhr mit Datum, dezenter Titel
-                        screen.text(clock, 0, 46, radio::W, 1, 66, true, radio::WHITE, true);
-                        screen.text(date, 0, 124, radio::W, 1, 24, false, radio::ACCENT, true);
+                        screen.text(clock, 0, 46, radio::W, 1, 66, true, foreground, true);
+                        screen.text(date, 0, 124, radio::W, 1, 24, false, accent, true);
                         screen.text(title, 0, 170, radio::W, 1, 20, false, radio::GREY, true);
                     } else if (menu.clock_theme == 2) {  // Fokus: sehr grosse Uhr, Rest dezent
-                        screen.text(clock, 0, 40, radio::W, 1, 104, true, radio::WHITE, true);
+                        screen.text(clock, 0, 40, radio::W, 1, 104, true, foreground, true);
                         screen.text(title, 0, 168, radio::W, 1, 18, false, radio::GREY, true);
-                        screen.text(date, 0, 196, radio::W, 1, 18, false, radio::DARK, true);
+                        screen.text(date, 0, 196, radio::W, 1, 18, false,
+                                    menu.clock_color_default ? radio::DARK : accent, true);
+                    } else if (menu.clock_theme == 3) {  // Fat: groesstmoegliche Uhr ueber den ganzen Screen
+                        int size = radio::H;
+                        while (size > 1 && screen.text_width(clock, size, true) > radio::W) size--;
+                        screen.text_line(clock, radio::W / 2, (radio::H - size) / 2, size, true, foreground, true);
                     } else {  // Klassisch: bisheriges Layout
-                        screen.text(clock, 0, 60, radio::W, 1, 88, true, radio::WHITE, true);
+                        screen.text(clock, 0, 60, radio::W, 1, 88, true, foreground, true);
                         screen.text(title, 0, 170, radio::W, 1, 22, false, radio::GREY, true);
                     }
-                    radio::draw_battery(screen, battery, 284, 10);
-                    radio::draw_link(screen, link, 214, 9);
+                    if (menu.clock_theme != 3) {  // Fat laesst bewusst auch die Statusicons weg
+                        radio::draw_battery(screen, battery, 284, 10);
+                        radio::draw_link(screen, link, 214, 9);
+                    }
                 } else {
                     screen.text(title, 10, 6, player.get_muted() ? 78 : 145, 1, 18, false, radio::GREY);
                     screen.text(clock, 160, 6, 50, 1, 18, false, radio::GREY);

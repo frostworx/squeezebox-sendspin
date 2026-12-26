@@ -159,13 +159,25 @@ class Menu {
 public:
     int brightness{0};  // 0 = automatisch, sonst Prozent
     int off_minutes{0};  // Display aus nach so vielen Minuten ohne Wiedergabe, 0 = nie
-    int clock_theme{0};  // 0 = klassisch, 1 = kompakt, 2 = Fokus
+    int clock_theme{0};  // 0 = klassisch, 1 = kompakt, 2 = Fokus, 3 = Fat
+    bool clock_color_default{true};  // Standard = weisse Uhr/tuerkise Akzente, sonst freie RGB-Farbe
+    int clock_rgb[3]{240, 240, 240};  // RGB888; aktiv sobald clock_color_default == false
     static constexpr int OFF_MINUTES[5] = {0, 1, 5, 15, 60};
-    static constexpr int CLOCK_THEMES = 3;
+    static constexpr int CLOCK_THEMES = 4;
+    static constexpr int COLOR_STEPS = 32;
+    static int color_from_step(int step) {
+        return std::clamp(step, 0, COLOR_STEPS - 1) * 255 / (COLOR_STEPS - 1);
+    }
+    static int color_step(int value) {
+        return std::clamp((std::clamp(value, 0, 255) * (COLOR_STEPS - 1) + 127) / 255, 0, COLOR_STEPS - 1);
+    }
+    uint16_t clock_accent() const { return clock_color_default ? ACCENT : rgb(clock_rgb[0], clock_rgb[1], clock_rgb[2]); }
+    uint16_t clock_foreground() const { return clock_color_default ? WHITE : clock_accent(); }
     static const char* clock_theme_name(int theme) {
         switch (theme) {
             case 1: return tr(T::THEME_COMPACT);
             case 2: return tr(T::THEME_FOCUS);
+            case 3: return tr(T::THEME_FAT);
             default: return tr(T::THEME_CLASSIC);
         }
     }
@@ -206,14 +218,32 @@ public:
                     go(Page::ClockTheme);
                     sel_ = clock_theme;
                 } else if (sel_ == 5) {
+                    go(Page::ClockColor);
+                    sel_ = clock_color_default ? 0 : 1 + color_channel_;
+                } else if (sel_ == 6) {
                     go(Page::Language);
                     sel_ = lang;
-                } else if (sel_ == 6) go(Page::Info);
-                else if (sel_ == 7) go(Page::Reboot);
+                } else if (sel_ == 7) go(Page::Info);
+                else if (sel_ == 8) go(Page::Reboot);
                 else go(Page::Original);
                 break;
             case Page::ClockTheme:
                 clock_theme = sel_;
+                go(Page::Main);
+                break;
+            case Page::ClockColor:
+                if (sel_ == 0) clock_color_default = true;
+                else {
+                    color_channel_ = sel_ - 1;
+                    go(Page::ClockColorChannel);
+                    sel_ = color_step(clock_rgb[color_channel_]);
+                    return;
+                }
+                go(Page::Main);
+                break;
+            case Page::ClockColorChannel:
+                clock_rgb[color_channel_] = color_from_step(sel_);
+                clock_color_default = false;
                 go(Page::Main);
                 break;
             case Page::Language:
@@ -305,10 +335,21 @@ public:
         std::vector<std::string> rows, info;
         switch (page_) {
             case Page::Main: rows = {tr(T::NETWORK), tr(T::CHOOSE_WLAN), tr(T::BRIGHTNESS), tr(T::SCREEN_OFF),
-                                     tr(T::CLOCK_THEME), tr(T::LANGUAGE), tr(T::INFO), tr(T::REBOOT), tr(T::ORIGINAL)}; break;
+                                     tr(T::CLOCK_THEME), tr(T::CLOCK_COLOR), tr(T::LANGUAGE), tr(T::INFO),
+                                     tr(T::REBOOT), tr(T::ORIGINAL)}; break;
             case Page::ClockTheme:
                 title = tr(T::CLOCK_THEME);
-                rows = {tr(T::THEME_CLASSIC), tr(T::THEME_COMPACT), tr(T::THEME_FOCUS)};
+                rows = {tr(T::THEME_CLASSIC), tr(T::THEME_COMPACT), tr(T::THEME_FOCUS), tr(T::THEME_FAT)};
+                break;
+            case Page::ClockColor:
+                title = tr(T::CLOCK_COLOR);
+                rows = {tr(T::COLOR_DEFAULT), tr(T::COLOR_RED_CHANNEL), tr(T::COLOR_GREEN_CHANNEL),
+                        tr(T::COLOR_BLUE_CHANNEL)};
+                break;
+            case Page::ClockColorChannel:
+                title = tr(color_channel_ == 0 ? T::COLOR_RED_CHANNEL : color_channel_ == 1 ? T::COLOR_GREEN_CHANNEL
+                                                                                            : T::COLOR_BLUE_CHANNEL);
+                for (int index = 0; index < COLOR_STEPS; index++) rows.push_back(std::to_string(color_from_step(index)));
                 break;
             case Page::ScreenOff: title = tr(T::SCREEN_OFF); rows = {tr(T::NEVER), "1 min", "5 min", "15 min", "60 min"}; break;
             case Page::Language: title = tr(T::LANGUAGE); rows.assign(LANG_NAME, LANG_NAME + LANGS); break;
@@ -383,6 +424,12 @@ public:
                 sc.fill(W - 4, bar_y, 2, bar_h, ACCENT);
             }
         }
+        if (page_ == Page::ClockColorChannel) {  // Vorschau des aktuell gewaehlten Kanalwerts
+            int rgb_value[3] = {clock_rgb[0], clock_rgb[1], clock_rgb[2]};
+            rgb_value[color_channel_] = color_from_step(sel_);
+            sc.fill(244, 40, 64, 20, rgb(rgb_value[0], rgb_value[1], rgb_value[2]));
+            sc.rect(244, 40, 64, 20, WHITE);
+        }
         if (page_ == Page::Password) {
             const int n = int(chars().size());
             sc.fill(8, 40, W - 16, 66, rgb(18, 23, 30));
@@ -402,7 +449,8 @@ public:
     }
 
 private:
-    enum class Page { Off, Main, Network, Networks, Password, Connecting, Bright, ClockTheme, Info, Reboot, Original, Language, ScreenOff };
+    enum class Page { Off, Main, Network, Networks, Password, Connecting, Bright, ClockTheme, ClockColor,
+                      ClockColorChannel, Info, Reboot, Original, Language, ScreenOff };
 
     static const std::string& chars() {
         static const std::string c =
@@ -417,8 +465,10 @@ private:
     }
     int count() const {
         switch (page_) {
-            case Page::Main: return 9;
+            case Page::Main: return 10;
             case Page::ClockTheme: return CLOCK_THEMES;
+            case Page::ClockColor: return 4;  // Standard sowie Rot-, Gruen- und Blau-Regler
+            case Page::ClockColorChannel: return COLOR_STEPS;  // 0..255 in 32 gleichmaessigen Schritten
             case Page::ScreenOff: return 5;
             case Page::Language: return LANGS;
             case Page::Bright: return 5;
@@ -446,7 +496,7 @@ private:
     }
 
     Page page_{Page::Off};
-    int sel_{0};
+    int sel_{0}, color_channel_{0};
     int64_t wait_until_{0};
     std::vector<std::string> nets_;
     std::string ssid_, pass_, status_, new_id_;

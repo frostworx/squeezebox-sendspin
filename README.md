@@ -132,14 +132,18 @@ Running it again updates the installation.
 | Plus | add the radio to / remove it from the selected group (chosen on its device page in Home Assistant) |
 | Bell | reported to Home Assistant |
 
-**Menu:** Network (Wi-Fi name, IP addresses, connection) · Choose Wi-Fi · Brightness · Screen off (never, 1, 5, 15, 60 minutes without playback; any key wakes it) · Clock theme · Language ·
+**Menu:** Network (Wi-Fi name, IP addresses, connection) · Choose Wi-Fi · Brightness · Screen off (never, 1, 5, 15, 60 minutes without playback; any key wakes it) · Clock theme · Clock color · Language ·
 Info · Restart · Original interface (until the next reboot).
 
-**Clock theme:** The menu entry "Clock theme" and the Home Assistant selection "<radio> Clock theme"
-offer three designs for the idle clock: **Classic** (the previous large clock), **Compact** (clock with
-date and a subtle title) and **Focus** (very large clock, subtle title and date). The choice is stored
-on the radio in `/etc/.sendspin.uhr` and survives a reboot; during playback the previous screen is
-unchanged. Via HTTP: `GET http://<radio>:8929/display?key=<webhook-id>&theme=0|1|2`.
+**Clock theme and color:** The menu and Home Assistant offer four designs for the idle clock:
+**Classic** (the previous large clock), **Compact** (clock with date and a subtle title), **Focus**
+(very large clock, subtle title and date) and **Fat** (a screen-filling clock without other elements).
+**Default** keeps the previous white clock with turquoise accents. The radio menu also has red, green and
+blue channel controls (0–255 in 32 steps); Home Assistant provides a separate RGB light with a color picker.
+The selected color applies to the clock and its accents and is stored with the mode in `/etc/.sendspin.farbe`;
+the design remains in `/etc/.sendspin.uhr`. Both survive a reboot; during playback the previous screen is
+unchanged. Via HTTP: `GET http://<radio>:8929/display?key=<webhook-id>&theme=0|1|2|3`,
+`...&rgb=255,120,0` or `...&color_default=1`.
 
 **Icons top right:** network plug = cable, bars = Wi-Fi signal; battery with charge level
 (coloured = charging, red = almost empty). Without a battery nothing is shown.

@@ -18,9 +18,15 @@ inline const char* const LANG_FILE = "/etc/sendspin-sprache";
     X(CHOOSE_WLAN, "WLAN wählen", "Choose Wi-Fi", "Choisir le Wi-Fi", "Elegir Wi-Fi", "Wifi kiezen")                    \
     X(BRIGHTNESS, "Helligkeit", "Brightness", "Luminosité", "Brillo", "Helderheid")                                     \
     X(CLOCK_THEME, "Uhr-Design", "Clock theme", "Thème de l'horloge", "Tema del reloj", "Klokthema")                  \
+    X(CLOCK_COLOR, "Uhr-Farbe", "Clock color", "Couleur de l'horloge", "Color del reloj", "Klokkleur")               \
     X(THEME_CLASSIC, "Klassisch", "Classic", "Classique", "Clásico", "Klassiek")                                       \
     X(THEME_COMPACT, "Kompakt", "Compact", "Compact", "Compacto", "Compact")                                           \
     X(THEME_FOCUS, "Fokus", "Focus", "Focus", "Enfoque", "Focus")                                                      \
+    X(THEME_FAT, "Fat", "Fat", "Fat", "Fat", "Fat")                                                                    \
+    X(COLOR_DEFAULT, "Standard", "Default", "Standard", "Estándar", "Standaard")                                       \
+    X(COLOR_RED_CHANNEL, "Rot", "Red", "Rouge", "Rojo", "Rood")                                                        \
+    X(COLOR_GREEN_CHANNEL, "Grün", "Green", "Vert", "Verde", "Groen")                                                  \
+    X(COLOR_BLUE_CHANNEL, "Blau", "Blue", "Bleu", "Azul", "Blauw")                                                     \
     X(SCREEN_OFF, "Display aus", "Screen off", "Écran éteint", "Apagar pantalla", "Scherm uit")                          \
     X(NEVER, "Nie", "Never", "Jamais", "Nunca", "Nooit")                                                                \
     X(LANGUAGE, "Sprache", "Language", "Langue", "Idioma", "Taal")                                                      \
